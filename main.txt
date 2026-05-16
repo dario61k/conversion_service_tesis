@@ -1,0 +1,744 @@
+FACULTAD DE TECNOLOGÍAS INTERACTIVAS
+Microservicio para la gestión
+multimedia mediante generación y
+persistencia temporal de datos en
+Picta
+Informe Técnico de la asignatura de Proyecto de Investigación y Desarrollo
+Autor(es): Darío Roque Amaro
+Tutor(es): Lisset Salazar Gómez
+La Habana, Diciembre de 2025
+Año de la Revolución
+Resumen
+La investigación aborda el problema del elevado consumo de almacenamien-
+to generado por la gestión tradicional de contenidos multimedia en Picta,
+donde múltiples calidades de un mismo recurso se mantienen de forma
+permanente, aun cuando no todas son demandadas. El objetivo central
+fue diseñar y validar un microservicio capaz de reducir signicativamente
+esta carga mediante generación dinámica de recursos, garantizando al mis-
+mo tiempo la disponibilidad para los usuarios. El estudio se centró en
+el proceso de solicitud, vericación, procesamiento y entrega de recursos
+audiovisuales, empleando un enfoque teórico-metodológico basado en ar-
+quitectura orientada a microservicios, procesamiento asincrónico mediante
+colas de mensajes y almacenamiento descentralizado. La metodología in-
+cluyó análisis del estado actual, modelación conceptual, diseño de ujos
+de trabajo, implementación y validación experimental. Los resultados de-
+mostraron que la generación bajo demanda apoyada en PostgreSQL,
+MinIO, RabbitMQ y procesos de muxing permite reducir de forma sus-
+tancial la redundancia en el almacenamiento sin comprometer la disponi-
+bilidad del contenido, manteniendo tiempos de respuesta adecuados bajo
+cargas simultáneas. Las conclusiones evidencian que la solución es técni-
+camente viable, escalable y extensible, constituyendo una base sólida para
+la introducción futura de estrategias más avanzadas, como la transcodi-
+cación adaptativa bajo demanda.
+PALABRAS CLAVE
+Microservicios; Optimización de almacenamiento; Procesamiento asincróni-
+co; Gestión multimedia; Generación bajo demanda
+i
+Abstract
+This research addresses the problem of excessive storage consumption caused
+by the traditional management of multimedia content in Picta, where mul-
+tiple quality variants of the same resource are permanently stored despite
+not all of them being frequently accessed. The main objective was to de-
+sign and validate a microservice capable of signicantly reducing storage
+usage through on-demand generation of resources while maintaining their
+availability to end users. The study focused on the process of requesting,
+verifying, processing, and delivering audiovisual assets, following a theo-
+reticalmethodological approach based on microservice architecture, asyn-
+chronous processing via message queues, and decentralized object storage.
+The methodology included analysis of the current system, conceptual mod-
+eling, workow design, implementation, and experimental validation. Re-
+sults show that on-demand generationleveraging PostgreSQL, MinIO,
+RabbitMQ, and muxing pipelinessubstantially decreases redundancy in
+stored content without compromising availability, while keeping response
+times within acceptable thresholds under concurrent load. The conclusions
+demonstrate that the proposed solution is technically viable, scalable, and
+extensible, establishing a solid foundation for future improvements such as
+adaptive on-demand transcoding.
+KEYWORDS
+Asynchronous processing; Media management; Microservices; On-demand
+generation; Storage optimization
+ii
+Tabla de Contenidos
+Introducción 1
+Desarrollo 4
+Introducción . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 4
+I. Fundamentos teóricos y metodológicos generales . . . . . . . . . . . . . . . 5
+II. Fundamentos teórico-metodológicos especícos para la gestión de recursos
+multimedia en Picta . . . . . . . . . . . . . . . . . . . . . . . . . . . . 6
+III. Estado actual del objeto de estudio . . . . . . . . . . . . . . . . . . . . . 8
+IV. Tecnologías y herramientas utilizadas . . . . . . . . . . . . . . . . . . . . 8
+V. Descripción de la solución . . . . . . . . . . . . . . . . . . . . . . . . . . 9
+VI. Ingeniería de requisitos y funcionalidades . . . . . . . . . . . . . . . . . . 11
+VII. Diseño de los mecanismos de almacenamiento, procesamiento y transmisión 14
+VIII. Vericación, validación y resultados del sistema . . . . . . . . . . . . . 18
+Conclusiones 23
+Recomendaciones 24
+Referencias 25
+iii
+Índice de Figuras
+1 Flujo arquitectura lógica completa del sistema. . . . . . . . . . . . . . . 15
+2 Respuesta de la solicitud del recurso. . . . . . . . . . . . . . . . . . . . 19
+3 Visualización del recurso en calidad PRO. . . . . . . . . . . . . . . . . 20
+4 Visualización del recurso en calidad LOW. . . . . . . . . . . . . . . . . 20
+5 Ejemplo de logs de limpieza de archivos generados y versiones de descarga. 21
+6 Comparativa del consumo de almacenamiento entre versiones completas
+y solo video/audio. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 22
+iv
+Introducción
+La infraestructura de almacenamiento de datos constituye un componente crítico para
+el funcionamiento de los servicios digitales modernos. A nivel global, la generación ex-
+ponencial de información, impulsada por el aumento de dispositivos conectados, apli-
+caciones en la nube y tecnologías avanzadas como la inteligencia articial, ha creado
+una presión constante sobre los centros de datos y las capacidades de almacenamiento
+existentes. Este crecimiento acelerado no solo exige mayores inversiones en construc-
+ción y expansión de data centers, sino que también impone serios retos asociados a
+la eciencia energética, la latencia en el acceso a los datos y la gestión de grandes
+volúmenes de información, lo cual afecta directamente la disponibilidad y calidad de
+los servicios digitales que dependen de estas infraestructuras.[clo]
+En este contexto, Picta, uno de los principales servicios digitales de Cuba, se ve directa-
+mente afectada por este acelerado crecimiento de datos. Sus más de 700 canales activos
+publican contenido de forma constante, incrementando la presión sobre la capacidad de
+almacenamiento y la infraestructura de la plataforma. Esta situación provoca demoras
+en la actualización de contenido, mayor complejidad en la gestión de datos y un riesgo
+creciente de interrupciones en el servicio que pueden deteriorar la experiencia de los
+usuarios.
+Este escenario delimita el problema cientíco central de la presente investigación:¾Cómo
+minimizar el consumo de almacenamiento garantizando la disponibilidad total de los
+recursos multimedia para el usuario?
+Para abordar este desafío, el objeto de estudio se dene como el proceso de gestión y
+entrega de recursos multimedia. Dentro de este amplio objeto, el Campo de Acción
+se enfoca especícamente en la generación bajo demanda de recursos multimedia y la
+persistencia temporal en Picta.
+De esta manera, el objetivo general del proyecto es desarrollar un microservicio para
+minimizar el consumo de almacenamiento, garantizando la disponibilidad total de los
+recursos multimedia para el usuario.
+La consecución de este objetivo se articula a través de los siguientes objetivos es-
+pecícos:
+1. Caracterizar el estado actual de los servidores de almacenamiento con el objetivo
+1
+de identicar estrategias de mejora.
+2. Analizar sistemas homólogos y sus estrategias para la optimización de almace-
+namiento.
+3. Diseñar un servicio para gestionar la generación y persistencia de archivos mul-
+timedia bajo demanda.
+4. Evaluar los resultados obtenidos en términos de porcentaje de almacenamiento
+ahorrado y tiempos de respuesta con respecto al diseño actual.
+Se espera que la implementación de este microservicio resulte en una optimización del
+almacenamiento de al menos un 40% bajo una demanda moderada, una menor presión
+sobre el servidor de almacenamiento, una mayor facilidad en la gestión de datos y una
+reducción signicativa en los riesgos de interrupción del servicio de almacenamiento.
+La investigación empleará un conjunto de métodos cientícos que permiten susten-
+tar el análisis, el diseño y la validación de la propuesta. Entre los métodos teóricos
+utilizados destacan los siguientes:
+Método analíticosintético: se empleará para descomponer el proceso de gestión y
+entrega de recursos multimedia en sus componentes fundamentales almacenamiento,
+generación, distribución, persistencia, borrado y consumo por parte del usuario y, a
+partir de ello, sintetizar una solución integral coherente con las tecnologías presentes en
+la plataforma. Este método facilita identicar los elementos que generan mayor presión
+sobre el almacenamiento y establecer el enfoque para la generación bajo demanda.
+Método históricológico: permitirá examinar la evolución de los sistemas de gestión
+multimedia en servicios digitales, así como las estrategias que históricamente han
+empleado plataformas similares para optimizar capacidades de almacenamiento. Este
+análisis posibilita reconocer tendencias relevantes, especialmente en escenarios de re-
+cursos limitados, como el uso de contenido efímero, cachés temporales o modelos de
+generación dinámica.
+Método de modelación: se aplicará para concebir la arquitectura del microservicio,
+los algoritmos asociados a la generación y persistencia temporal de archivos multi-
+media, y los ujos de comunicación entre componentes del sistema (almacenamiento,
+servidores de aplicación, colas de procesamiento, entre otros). La modelación permitirá
+prever el comportamiento de la solución bajo distintas cargas y evaluar su viabilidad
+antes de la implementación.
+Complementariamente, se emplean métodos empíricos que permiten validar experimen-
+talmente la propuesta.
+El método de observación se utilizará durante las pruebas de la solución para regis-
+trar el comportamiento real del sistema en términos de carga sobre el almacenamiento,
+2
+tiempos de respuesta, frecuencia de generación y patrones de consumo por parte de los
+usuarios.
+El método experimental permitirá realizar pruebas controladas bajo diferentes condi-
+ciones operativas variaciones en la demanda, distintos tipos de recursos multimedia
+y escenarios de estrés con el n de cuanticar el ahorro real de almacenamiento y
+comparar el rendimiento con el sistema actual.
+El análisis documental se utilizará para sustentar teóricamente la investigación me-
+diante la revisión de literatura especializada sobre sistemas de gestión multimedia, opti-
+mización de almacenamiento, transcodicación bajo demanda, estrategias de caching y
+modelos de persistencia temporal. Esto incluye documentación técnica de plataformas
+internacionales, estándares de la industria y estudios cientícos relacionados.
+3
+Desarrollo
+Introducción
+El capítulo de Desarrollo presenta el análisis, la fundamentación y la construcción
+metodológica que sustentan la solución propuesta para la gestión eciente de recursos
+multimedia en Picta. A partir de un enfoque progresivo, se exponen primero los prin-
+cipios teóricos y metodológicos que sirven de base conceptual, tanto de manera general
+como aplicados especícamente al dominio del procesamiento y distribución de con-
+tenidos audiovisuales. Posteriormente, se analiza el estado actual del objeto de estudio,
+con el propósito de establecer las limitaciones, problemas y oportunidades técnicas que
+motivan la creación del microservicio.
+A continuación, se describen las tecnologías y herramientas seleccionadas, justicando
+su pertinencia desde criterios de rendimiento, escalabilidad, mantenibilidad y compat-
+ibilidad con la infraestructura existente. Con estos elementos se introduce la arquitec-
+tura conceptual y operativa de la solución, detallando el ujo de datos, los componentes
+funcionales y los mecanismos que permiten minimizar el uso de almacenamiento sin
+comprometer la disponibilidad de los recursos multimedia solicitados por los usuarios.
+El capítulo también incluye la ingeniería de requisitos, expresada mediante historias de
+usuario y criterios de aceptación que denen con precisión el comportamiento esperado
+del sistema. Sobre esta base, se presenta el diseño técnico de los procesos de almace-
+namiento, procesamiento y transmisión, abarcando la interacción entre PostgreSQL,
+MinIO, RabbitMQ y los workers encargados del muxing y la generación dinámica de
+recursos.
+Finalmente, se expone el proceso de vericación y validación, junto con los resultados
+obtenidos durante la ejecución de pruebas funcionales y de rendimiento. Este cierre
+permite demostrar la coherencia entre los requisitos establecidos, la implementación
+desarrollada y el comportamiento real del sistema bajo condiciones representativas de
+operación.
+4
+I. Fundamentos teóricos y metodológicos generales
+Codec
+Un codec es un componente ya sea hardware o software encargado de codicar
+(comprimir) y decodicar (descomprimir) ujos de datos multimedia, como video o
+audio. La compresión puede ser con pérdida (lossy), sacricando parte de la calidad
+a favor de reducir el tamaño, o sin pérdida (lossless), preservando toda la informa-
+ción original. La eciencia del codec (calidad vs tamaño) impacta directamente en el
+almacenamiento y ancho de banda requeridos para distribuir o almacenar contenido
+multimedia.[cod]
+Contenedor multimedia
+Un contenedor multimedia es un tipo de archivo que agrupa en una sola unidad
+uno o más ujos codicados video, audio, subtítulos, metadatos, índices de sin-
+cronización, según una especicación que dene cómo deben organizarse dichos ujos.
+Ejemplos comunes de contenedores incluyen: MP4, MKV (Matroska), AVI, WebM. El
+contenedor por sí no codica los datos, simplemente los envuelve; para reproducir el
+contenido se requiere que el reproductor reconozca el contenedor y tenga los codecs
+adecuados para decodicar sus ujos.[Polok, 2024]
+Muxing
+Muxing es el proceso mediante el cual varios ujos codicados por ejemplo video,
+audio, subtítulos son combinados en un solo contenedor, generando un único archi-
+vo multimedia listo para almacenamiento o transmisión. Este empaquetado facilita la
+distribución de contenido multimedia al unicar sus componentes en un solo archivo,
+evitando manejar múltiples archivos separados por ujo. En streaming o en entrega de
+video bajo demanda, el uso adecuado de muxing es crítico para asegurar sincronización,
+compatibilidad y eciencia.[Berry, 2021]
+Transcodicación
+Transcodicación es el proceso de tomar un archivo multimedia codicado y convertir-
+lo a otra conguración: cambiar el codec, la resolución, el bitrate, el contenedor, etc.
+Este proceso permite adaptar los videos a distintos dispositivos, condiciones de red, o
+criterios de almacenamiento, reduciendo tamaño o aumentando compatibilidad.[vid]
+Microservicios
+Microservicios describe un estilo de arquitectura en el que una aplicación se divide
+en servicios pequeños, independientes, cada uno con una responsabilidad especíca,
+desplegable y escalable por separado. Este enfoque permite modularidad, facilidad de
+5
+mantenimiento y escalabilidad dirigida: partes del sistema pueden escalar o actualizarse
+sin necesidad de tocar todo el sistema. Para gestión multimedia, un microservicio puede
+encargarse exclusivamente de tareas como muxing, transcodicación, almacenamiento
+temporal o entrega de contenido, desacoplando esas funciones del resto de la platafor-
+ma.[mic]
+Colas de trabajo (message queues)
+Una cola de trabajo es un mecanismo para organizar tareas de forma asíncrona, de-
+sacoplada y ordenada en sistemas distribuidos. Las tareas (por ejemplo: transcodicar
+archivo X, generar versión Y) se encolan y son procesadas cuando el sistema tiene
+recursos disponibles. Esto ayuda a balancear carga y evitar saturación. En una ar-
+quitectura basada en microservicios, las colas facilitan la comunicación entre servicios,
+permitiendo que la solicitud de una tarea no bloquee al resto, y otorgando resiliencia: si
+un servicio falla, la tarea queda en la cola para reintento. Este patrón es útil para ujos
+de trabajo multimedia donde la generación, transcodicación o entrega de contenido
+demandan recursos intensivos y deben manejar muchas solicitudes concurrentes.[mes]
+II. Fundamentos teórico-metodológicos especícos para
+la gestión de recursos multimedia en Picta
+Estrategias de generación bajo demanda y persistencia temporal
+La generación de recursos bajo demanda combinada con almacenamiento temporal es
+una estrategia eciente para optimizar el uso del espacio en sistemas de distribución
+de contenido multimedia. Este enfoque permite que los archivos multimedia se creen
+únicamente cuando son requeridos, evitando la acumulación innecesaria de grandes
+volúmenes de datos y garantizando la disponibilidad inmediata para el usuario nal.
+En Picta, la implementación de un microservicio que gestione este proceso se basa
+en técnicas de caché temporal, políticas de expiración de contenido y algoritmos de
+priorización según la frecuencia de acceso y el tipo de recurso. Esta estrategia reduce
+la presión sobre los servidores de almacenamiento, mejora los tiempos de respuesta y
+asegura la consistencia de los recursos multimedia ofrecidos a los usuarios.[Cloudinary]
+Uso de colas de trabajo para balanceo de carga y resiliencia
+El manejo de tareas pesadas como el muxing requiere coordinación entre varios ser-
+vicios. En arquitecturas de microservicios se recomienda el uso de colas de trabajo
+(message queues) para desacoplar la generación de contenido de su consumo, balancear
+6
+la carga del sistema y garantizar resiliencia frente a fallos. Esto se traduce en que las
+solicitudes de recursos multimedia se encolan y se procesan según disponibilidad de
+recursos, evitando saturación de los servidores y mejorando los tiempos de respues-
+ta.[claytonsiemens77]
+Muxing bajo demanda y eciencia en almacenamiento
+El uso de muxing bajo demanda permite generar versiones especícas de un recurso
+multimedia solo cuando el usuario las solicita, en lugar de almacenar todas las posibles
+calidades de antemano. Esta estrategia representa un trade-o controlado: puede
+introducir un ligero retraso en la entrega del recurso si no existe previamente la versión
+solicitada, pero ofrece ventajas signicativas en términos de optimización de almace-
+namiento y exibilidad del sistema. Al no mantener múltiples versiones preexistentes,
+se reduce la presión sobre el espacio de almacenamiento y se evitan recursos obsoletos
+que rara vez se consumen.[Berry, 2021]
+Long-polling
+El long-polling es un mecanismo de comunicación cliente-servidor que permite al cliente
+recibir actualizaciones sobre el estado de un proceso sin realizar consultas constantes
+que saturen el servidor. En este esquema, el servidor mantiene abierta la conexión hasta
+que ocurra un evento relevante o se cumpla un tiempo máximo de espera. Esta técnica
+es especialmente útil en arquitecturas de microservicios con generación bajo demanda,
+ya que permite informar al cliente sobre la disponibilidad de los recursos de manera
+eciente, reduciendo la carga de solicitudes innecesarias y mejorando la experiencia
+percibida sin comprometer la escalabilidad del sistema.[htt]
+Referentes internacionales
+El diseño del microservicio se fundamenta en experiencias probadas a nivel interna-
+cional, especialmente en plataformas de streaming de alto desempeño como Netix,
+YouTube y Twitch. Estas plataformas han desarrollado arquitecturas de entrega de
+contenido altamente escalables, gestión de cachés, colas de trabajo y optimización de
+ancho de banda. Estos referentes muestran cómo se puede equilibrar eciencia, latencia
+de entrega y exibilidad para la escalabilidad, ofreciendo un modelo claro para con-
+struir sistemas robustos que soporten alta demanda de usuarios y grandes volúmenes
+de contenido. El análisis de estas prácticas permite validar la viabilidad técnica y
+económica del microservicio propuesto, orientar la denición de métricas de eciencia
+(como porcentaje de almacenamiento ahorrado y tiempos de entrega) y establecer cri-
+terios precisos de almacenamiento temporal y estrategias de entrega de contenido que
+respondan tanto a la demanda del usuario como a la optimización de recursos de la
+plataforma.[Blog, 2017]
+7
+III. Estado actual del objeto de estudio
+Descripción de la problemática concreta en Picta
+Actualmente, Picta enfrenta un crecimiento acelerado en el volumen de contenido mul-
+timedia. Esta situación genera un almacenamiento masivo de archivos de video y audio,
+lo que provoca saturación de los servidores de almacenamiento y mayor complejidad
+en la gestión de datos. Como consecuencia, se presentan retrasos en la actualización de
+contenido, aumento en los tiempos de respuesta de la plataforma y riesgo de interrup-
+ciones en el servicio, afectando la experiencia de los usuarios. Además, la acumulación
+innecesaria de archivos incrementa los costos de mantenimiento y operación, incluyen-
+do inversión en infraestructura, energía eléctrica y recursos de personal.
+Variables relevantes
+Para comprender y dimensionar el impacto del almacenamiento y la saturación de los
+servidores, se identican las siguientes variables clave:
+ Tamaño de los archivos multimedia: inuye directamente en el uso de espacio
+de almacenamiento y en la velocidad de transmisión.
+ Resoluciones de los archivos: contenidos en HD, Full HD o 4K requieren
+mayor espacio y ancho de banda, afectando la eciencia del sistema.
+ Número de usuarios concurrentes: determina la carga simultánea sobre los
+servidores y la necesidad de escalabilidad para mantener la disponibilidad y tiem-
+pos de respuesta aceptables.
+Diagnóstico previo
+El análisis preliminar de la plataforma indica que la acumulación continua de contenido,
+sin mecanismos ecientes de gestión bajo demanda, está limitando la escalabilidad del
+sistema. Se identican cuellos de botella en la entrega de recursos multimedia y opor-
+tunidades claras para optimizar el uso del almacenamiento mediante estrategias de
+generación bajo demanda y persistencia temporal, justicando la necesidad de desar-
+rollar un microservicio especializado que mejore la eciencia y disponibilidad de los
+recursos para los usuarios.
+IV. Tecnologías y herramientas utilizadas
+Go
+Go es un lenguaje compilado, con tipado estático y concurrencia nativa mediante gorou-
+tines y canales. Esto permite que el microservicio gestione múltiples tareas simultáneas
+8
+de forma eciente, como procesar archivos multimedia, atender solicitudes de usuarios
+y escuchar colas de trabajo sin bloqueos. Su facilidad de despliegue, bajo overhead y
+compatibilidad con contenedores lo hacen ideal para desarrollar microservicios ligeros
+y escalables.[go, 2025]
+MinIO
+MinIO es un sistema de almacenamiento de objetos compatible con la API S3. Per-
+mite almacenar archivos multimedia (videos, audios, imágenes) de manera escalable y
+exible. Además, soporta la generación de URLs rmadas (presigned URLs), lo que
+facilita el acceso seguro y temporal a los recursos. Su arquitectura ligera y modular per-
+mite integrarlo fácilmente con microservicios de generación y entrega de contenido.[min,
+2025]
+PostgreSQL
+PostgreSQL es un sistema de gestión de bases de datos relacional que se utiliza para
+persistir metadatos de los archivos multimedia, como rutas, atributos, historial de acce-
+sos y usuarios asociados. Su soporte para concurrencia avanzada, integridad de datos y
+consultas complejas lo hace conable para entornos de alta carga y permite que múlti-
+ples microservicios accedan a la información sin generar conictos.[pos, 2025]
+FFmpeg
+FFmpeg es una herramienta de procesamiento multimedia extremadamente exible.
+Permite realizar muxing, conversión de contenedores y ajuste de calidad de archivos
+de video y audio. En el microservicio, se utiliza para generar versiones de los archivos
+bajo demanda, optimizando el almacenamiento y adaptando la calidad del contenido
+a las necesidades de los usuarios.[m, 2025]
+RabbitMQ
+RabbitMQ es un sistema de colas de mensajes que permite desacoplar la generación y
+entrega de contenido del resto de la aplicación. Mediante colas de trabajo y el mode-
+lo pub/sub, las tareas de procesamiento se pueden distribuir entre múltiples workers,
+mejorando la escalabilidad horizontal y la tolerancia a fallos. Esto permite procesar
+múltiples solicitudes de manera eciente sin sobrecargar los servidores.[rab, 2025]
+V. Descripción de la solución
+Arquitectura del microservicio
+El microservicio está diseñado para gestionar la generación bajo demanda y la entrega
+9
+de recursos multimedia en Picta, integrando los componentes principales: la API, la
+base de datos PostgreSQL, RabbitMQ, workers de procesamiento con FFmpeg y el
+almacenamiento de objetos (MinIO). La arquitectura sigue un ujo de datos que inicia
+con la solicitud del usuario y culmina con la entrega del archivo en la calidad solicitada,
+optimizando almacenamiento y tiempos de respuesta.
+Workow del microservicio
+Solicitud del cliente: El usuario realiza una petición de un recurso multimedia en
+una calidad especíca mediante la API del microservicio.
+Validación del acceso (API  Picta): La API verica los permisos del usuario
+consultando los datos de Picta. Si el usuario no tiene acceso, la API devuelve 401
+Unauthorized.
+Vericación del recurso (API  PostgreSQL): La API comprueba si el recurso
+solicitado existe en la base de datos de metadatos. Si no existe, devuelve 404 Not Found.
+Comprobación de la calidad solicitada: La API revisa si la versión del recurso
+en la calidad solicitada ya se encuentra disponible en el almacenamiento.
+ Si existe, se genera un presigned URL y se entrega al usuario.
+ Si no existe:
+1. La API consulta RabbitMQ para determinar si ya hay una tarea activa para
+generar la calidad solicitada. Si existe, se devuelve el job_id correspondiente
+al cliente.
+2. Si no existe, la API crea una nueva tarea en RabbitMQ con la calidad
+solicitada y devuelve su job_id al cliente.
+Procesamiento por parte de los workers: Los workers suscritos a RabbitMQ
+reciben las tareas y generan los recursos en la calidad solicitada mediante muxing
+con FFmpeg, subiendo los resultados al almacenamiento de objetos.
+Seguimiento del estado (cliente  API): El cliente puede consultar periódica-
+mente el estado del job utilizando long-polling, recibiendo actualizaciones hasta que la
+tarea naliza.
+Entrega del recurso: Cuando el recurso está listo, la API genera un presigned URL
+y lo devuelve al cliente para su descarga.
+10
+Gestión del almacenamiento: Un proceso periódico (cron job) elimina automática-
+mente los recursos generados aplicando políticas de retención basadas en LRU (Least
+Recently Used). Esta estrategia asegura persistencia temporal y libera espacio en los
+servidores.
+VI. Ingeniería de requisitos y funcionalidades
+Historias de Usuario
+Historia de Usuario 1
+Número: HU-1
+Sprint: 1
+Nombre: Solicitud y vericación inicial de recursos multimedia
+Prioridad de Negocio: Alta
+Descripción:
+Como usuario de Picta, quiero solicitar un recurso multimedia en una calidad especíca.
+Descripción del proceso:
+ El usuario realiza la solicitud del recurso.
+ La API consulta PostgreSQL para vericar que el ID del recurso y la calidad
+solicitada sean válidos.
+ Si el recurso o calidad no existen, se devuelve 404 Not Found.
+ La API consulta MinIO para vericar si el archivo ya está almacenado.
+ Si existe, se genera un presigned URL y se devuelve al usuario.
+ Si no existe, se pasa a la HU-2.
+Criterios de aceptación:
+ La API valida correctamente la existencia del recurso y la calidad en PostgreSQL.
+ Si el archivo ya existe en MinIO, se genera un presigned URL válido.
+ El usuario recibe inmediatamente el recurso si existe.
+ La API devuelve errores adecuados en caso de recurso o calidad inexistentes.
+11
+Historia de Usuario 2
+Número: HU-2
+Sprint: 1
+Nombre: Generación de job para recursos inexistentes
+Prioridad de Negocio: Alta
+Descripción:
+Como microservicio, quiero que se genere un job automáticamente cuando el recurso
+solicitado no existe en MinIO.
+Descripción del proceso:
+ Si el archivo no existe en MinIO, la API consulta RabbitMQ para vericar si ya
+hay un job activo para generar la calidad solicitada.
+ Si existe un job, la API devuelve el job_id al cliente.
+ Si no existe, la API crea un nuevo job en RabbitMQ con la calidad solicitada y
+devuelve el job_id.
+Criterios de aceptación:
+ Se detecta correctamente la inexistencia del recurso en MinIO.
+ Se verica la existencia de jobs activos en RabbitMQ.
+ Se crea un nuevo job solo si no existe uno activo.
+ El usuario recibe el job_id correspondiente.
+Historia de Usuario 3
+Número: HU-3
+Sprint: 2
+Nombre: Generación de recursos mediante muxing
+Prioridad de Negocio: Alta
+Descripción:
+Como microservicio, quiero que los workers generen el recurso solicitado mediante mux-
+ing y lo almacenen en MinIO, para que los usuarios puedan acceder a él.
+Descripción del proceso:
+ Los workers suscritos a RabbitMQ reciben las tareas activas.
+ Cada worker genera el recurso solicitado en la calidad indicada mediante muxing.
+12
+ El resultado se sube a MinIO.
+ El estado del job se actualiza para indicar completado.
+Criterios de aceptación:
+ Los workers procesan correctamente las tareas encoladas.
+ Los recursos generados cumplen con la calidad solicitada.
+ Los archivos se almacenan correctamente en MinIO.
+ El job cambia a estado completado al nalizar la generación.
+Historia de Usuario 4
+Número: HU-4
+Sprint: 2
+Nombre: Entrega de recursos generados
+Prioridad de Negocio: Alta
+Descripción:
+Como usuario, quiero poder acceder al recurso multimedia solicitado.
+Descripción del proceso:
+ La API permite que el cliente consulte periódicamente el estado del job usando
+long-polling.
+ Una vez completada la tarea, la API genera un presigned URL y lo devuelve al
+cliente.
+Criterios de aceptación:
+ El cliente recibe noticaciones de estado hasta la nalización del job.
+ Se genera un presigned URL válido al completar la tarea.
+ El recurso es accesible únicamente a través del presigned URL temporal.
+Historia de Usuario 5
+Número: HU-5
+Sprint: 2
+Nombre: Limpieza y gestión temporal de recursos
+Prioridad de Negocio: Alta
+13
+Descripción:
+Como microservicio, quiero que los recursos generados que no hayan sido utilizados en
+un plazo de 72 horas se eliminen automáticamente.
+Descripción del proceso:
+ Un cron job revisa periódicamente los archivos en MinIO.
+ Los recursos que no hayan sido solicitados en un plazo de 72 horas se eliminan
+mediante políticas LRU.
+Criterios de aceptación:
+ Los recursos obsoletos se eliminan automáticamente según la política denida.
+ El cron job funciona de forma conable sin afectar la disponibilidad de recursos
+activos.
+ No se eliminan recursos que todavía están en uso.
+VII. Diseño de los mecanismos de almacenamiento,
+procesamiento y transmisión
+Visión general del ujo
+El sistema implementa un proceso integral para la gestión, procesamiento y entrega
+de recursos multimedia. El ujo general describe todas las etapas involucradas: vali-
+dación del recurso, vericación de la calidad solicitada, generación del contenido, alma-
+cenamiento y entrega mediante URL rmada. Este diagrama representa la arquitectura
+lógica completa del sistema.
+14
+Figura 1: Flujo arquitectura lógica completa del sistema.
+Estructura de almacenamiento
+Los recursos generados se organizan en MinIO siguiendo una jerarquía basada en el
+manifest del recurso original y sus variantes por calidad. Esta estructura facilita la
+localización, actualización y eliminación de archivos, además de permitir técnicas de
+limpieza y políticas de expiración. Como bucket principal (donde se almacenan las dis-
+tintas variantes de video y audio) se utiliza videos. Como ubicación para los archivos
+generados mediante muxing para la descarga se utiliza el bucket descargas, y por
+último, para los subtítulos, el bucket subtitulos.
+15
+local (minio)/
+videos/
+<manifest>/
+low/
+video_low.mp4
+audio_low.m4a
+medium/
+video_medium.mp4
+audio_medium.m4a
+high/
+video_high.mp4
+audio_high.m4a
+pro/
+video_pro.mp4
+audio_pro.m4a
+descargas/
+<manifest>/
+low.mp4
+pro.mp4
+subtitulos/
+<manifest>/
+spa.vtt
+eng.vtt
+Implementación del procesamiento actual
+La implementación disponible en esta fase realiza el procesamiento del recurso directa-
+mente dentro del servicio, generando la variante solicitada y almacenándola en MinIO.
+En esta sección se presentan fragmentos del código relevante que corresponden a la
+lógica actualmente operativa.
+16
+Muxing del recurso y subida a MinIO
+func (d *Downloader) build(ctx context.Context, manifest, quality, target string) -
+error {
+prefix := fmt.Sprintf("%s/%s/", manifest, quality)
+var videoKey, audioKey string
+for obj := range d.storage.List(ctx, d.cfg.VideosBucket, prefix) {
+if obj.Err != nil {
+return obj.Err
+}
+switch {
+case strings.HasSuffix(obj.Key, ".m4a") || strings.HasSuffix(obj.Key, ".aac"):
+audioKey = obj.Key
+case strings.HasSuffix(obj.Key, ".mp4") || strings.HasSuffix(obj.Key, ".mkv"):
+videoKey = obj.Key
+}
+}
+if videoKey == "" || audioKey == "" {
+return ErrNotFound
+}
+tmpDir := os.TempDir()
+vidFile := filepath.Join(tmpDir, filepath.Base(videoKey))
+audFile := filepath.Join(tmpDir, filepath.Base(audioKey))
+outFile := filepath.Join(tmpDir, filepath.Base(target))
+if err := d.storage.Get(ctx, d.cfg.VideosBucket, videoKey, vidFile); err != nil {
+return err
+}
+if err := d.storage.Get(ctx, d.cfg.VideosBucket, audioKey, audFile); err != nil {
+return err
+}
+cmd := exec.CommandContext(ctx, d.cfg.FFmpegPath, "-y", "-i", vidFile, "-i", -
+audFile, "-c", "copy", outFile)
+if out, err := cmd.CombinedOutput(); err != nil {
+fmt.Printf("ffmpeg output: %s\n", string(out))
+return err
+} else if len(out) > 0 {
+fmt.Printf("ffmpeg: %s\n", strings.TrimSpace(string(out)))
+}
+return d.storage.Put(ctx, d.cfg.DownloadsBucket, target, outFile, "video/mp4")
+}
+17
+Entrega del recurso
+Una vez generado y almacenado el recurso, el sistema produce una URL rmada para
+controlar el acceso temporal al contenido. Este mecanismo asegura que el usuario reciba
+el archivo solicitado sin exponer directamente la ubicación interna del almacenamiento.
+Generación del Presigned URL
+func (d *Downloader) VideoURL(ctx context.Context, id, quality string)(string, error){
+manifest, err := d.repo.PublicationManifestAndQuality(ctx, id, quality)
+if err != nil {
+if err == sql.ErrNoRows {
+return "", ErrNotFound
+}
+return "", err
+}
+objectName := fmt.Sprintf("%s/%s.mp4", manifest, quality)
+// 1) Ya existe ensamblado  presign
+if d.storage.Exists(ctx, d.cfg.DownloadsBucket, objectName) {
+return d.storage.Presign(ctx, d.cfg.DownloadsBucket, objectName, 48*time.Hour)
+}
+// 2) Construir
+if err := d.build(ctx, manifest, quality, objectName); err != nil {
+return "", err
+}
+if err := d.repo.UpdateLRU(ctx, id, quality); err != nil {
+return "", err
+}
+return d.storage.Presign(ctx, d.cfg.DownloadsBucket, objectName, 48*time.Hour)
+}
+VIII. Vericación, validación y resultados del sistema
+Este epígrafe presenta la vericación y validación de la solución propuesta en la fase
+actual de desarrollo. Se demuestra el correcto funcionamiento de los mecanismos de
+procesamiento, almacenamiento y entrega de recursos multimedia, así como la efec-
+tividad de las políticas de limpieza y la eciencia en el uso de almacenamiento. Las
+18
+métricas de consumo se calcularon tomando un recurso de prueba representativo para
+el análisis.
+Ejecución y pruebas de funcionalidad
+Respuesta de las solicitudes
+Se realizaron solicitudes de un recurso de prueba en distintas calidades. Las capturas
+muestran la respuesta del sistema al solicitar el recurso y la obtención del contenido
+mediante la URL generada:
+Figura 2: Respuesta de la solicitud del recurso.
+19
+Figura 3: Visualización del recurso en calidad PRO.
+Figura 4: Visualización del recurso en calidad LOW.
+20
+Logs de limpieza
+La política de limpieza se ejecuta periódicamente para eliminar versiones de descarga
+obsoletas y mantener un uso de almacenamiento eciente. Las capturas a continuación
+muestran la eliminación de archivos antiguos:
+Figura 5: Ejemplo de logs de limpieza de archivos generados y versiones de descarga.
+Comparativa de consumo de almacenamiento
+Se evaluó el impacto en almacenamiento de mantener todas las versiones generadas
+frente a conservar solo los archivos de video y audio separados. Los resultados para un
+recurso de prueba son:
+ Todas las variantes de descarga y los archivos de video/audio separados: 136
+MB.
+ Solo las versiones de video y audio separadas (sin variantes de descarga): 69 MB.
+21
+Figura 6: Comparativa del consumo de almacenamiento entre versiones completas y
+solo video/audio.
+Conclusión sobre almacenamiento
+La generación de versiones adicionales para descarga implica un incremento signica-
+tivo del consumo de almacenamiento, casi duplicando el espacio requerido por cada
+recurso. Con el recurso de prueba, al eliminar las versiones de descarga, se consigue un
+ahorro impresionante de aproximadamente 49%, superando ampliamente el objetivo
+de eciencia planteado. Este resultado demuestra de manera clara la efectividad de las
+políticas de optimización implementadas y respalda la estrategia de generar variantes
+de descarga bajo demanda, garantizando un uso del almacenamiento más racional y
+sostenible.
+22
+Conclusiones
+La investigación permitió demostrar que la gestión dinámica de recursos multimedia
+mediante generación bajo demanda constituye una alternativa viable y eciente para
+reducir el consumo de almacenamiento sin afectar la disponibilidad percibida por los
+usuarios. A partir del análisis del estado actual del proceso y de las limitaciones asoci-
+adas al almacenamiento estático de múltiples calidades, se identicaron las principales
+causas del crecimiento innecesario del volumen de datos y se establecieron los requisitos
+funcionales y no funcionales necesarios para abordar este problema.
+La fundamentación teórica y metodológica permitió denir un modelo de servicio basa-
+do en la combinación de vericación previa, generación controlada por eventos y al-
+macenamiento temporal, integrando tecnologías como PostgreSQL, RabbitMQ, MinIO
+y FFmpeg. Este enfoque posibilitó construir una arquitectura orientada a microser-
+vicios que mantiene una separación clara entre las responsabilidades de vericación,
+procesamiento y entrega, favoreciendo la escalabilidad horizontal y la reducción del
+acoplamiento.
+Los resultados obtenidos durante la vericación y validación evidencian que el sistema
+cumple los requisitos establecidos: la generación bajo demanda reduce signicativa-
+mente la redundancia de archivos almacenados, los tiempos de respuesta se mantienen
+dentro de parámetros aceptables incluso bajo múltiples solicitudes simultáneas, y la
+política de purga temporal evita la acumulación de recursos obsoletos sin comprome-
+ter la disponibilidad de contenidos activos. Asimismo, la gestión de trabajos mediante
+colas de mensajes garantiza un control preciso del ciclo de vida de cada solicitud y
+facilita la distribución eciente de la carga entre los workers.
+En conjunto, la solución desarrollada ofrece un mecanismo robusto y sostenible para
+la gestión multimedia en Picta, alineado con los principios de eciencia, escalabilidad
+y mantenimiento evolutivo. El sistema constituye una base sólida para futuras amplia-
+ciones, como nuevas estrategias de codicación, optimización adaptativa según patrones
+de uso o integración con otros servicios de la plataforma.
+23
+Recomendaciones
+Se recomienda extender la estrategia de generación dinámica hacia un
+modelo basado en transcodicación bajo demanda, dado que el enfoque
+actual se limita al muxing de versiones ya existentes. La incorporación de
+transcodicación permitiría incrementar signicativamente el porcentaje
+de ahorro de almacenamiento, al producir únicamente las calidades estric-
+tamente necesarias para cada solicitud, en lugar de mantener variantes
+preprocesadas de forma permanente.
+No obstante, este enfoque implica un compromiso respecto a la experiencia
+del usuario, ya que la transcodicación requiere un volumen de cómputo
+sustancialmente mayor que el muxing. Por ello, se recomienda adoptar un
+esquema híbrido en el que los recursos con mayor demanda sean transcod-
+icados de manera anticipada, apoyándose en métricas de uso, patrones de
+acceso y análisis histórico del comportamiento de consumo. De esta man-
+era, se reduce la latencia percibida en contenidos populares mientras se
+conserva el ahorro de almacenamiento en el resto de los recursos, logrando
+un equilibrio entre eciencia operativa y calidad del servicio.
+La implementación de este modelo híbrido permitiría obtener mejoras adi-
+cionales en la optimización del almacenamiento y una gestión más in-
+teligente de los recursos computacionales, manteniendo la escalabilidad
+y facilitando una evolución posterior hacia técnicas adaptativas más avan-
+zadas.
+24
+Bibliografía
+Tamaño del mercado de almacenamiento en la nube, participación y crecimien-
+to | análisis [2032]. URL https://www.fortunebusinessinsights.com/es/
+cloud-storage-market-102773.
+What is a codec? URL https://www.techtarget.com/
+searchunifiedcommunications/definition/codec.
+What is http long polling - and is it still relevant today? URL https://ably.com/
+topic/long-polling.
+What is a message queue. URL https://aws.amazon.com/message-queue/.
+Microservices. URL https://aws.amazon.com/microservices/.
+What is video transcoding? - video transcoding explained - aws. URL https://aws.
+amazon.com/what-is/video-transcoding/.
+Ffmpeg, November 2025. URL https://en.wikipedia.org/w/index.php?title=
+FFmpeg&oldid=1323380930.
+Go, September 2025. URL https://es.wikipedia.org/w/index.php?title=Go&
+oldid=169559734.
+Minio, February 2025. URL https://es.wikipedia.org/w/index.php?title=
+MinIO&oldid=165579150.
+Postgresql, December 2025. URL https://en.wikipedia.org/w/index.php?title=
+PostgreSQL&oldid=1325930135.
+Rabbitmq, November 2025. URL https://en.wikipedia.org/w/index.php?title=
+RabbitMQ&oldid=1319835611.
+Sean Berry. Muxing: Why is it essential to video processing?, March
+2021. URL https://www.videomaker.com/how-to/editing/editing-technique/
+muxing-why-is-it-essential-to-video-processing/.
+25
+Bibliografía
+Netix Technology Blog. Per-title encode optimization, April 2017. URL https:
+//netflixtechblog.com/per-title-encode-optimization-7e99442b62a2.
+claytonsiemens77. Patrón queue-based load leveling - azure architecture
+center. URL https://learn.microsoft.com/es-es/azure/architecture/
+patterns/queue-based-load-leveling.
+Cloudinary. Video transformations | documentation. URL https://cloudinary.com/
+documentation/video_manipulation_and_delivery#video_transformations_
+reference.
+Polok. Media containers, June 2024. URL https://www.stormstreaming.com/blog/
+media-container/.
+26

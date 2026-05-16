@@ -1,0 +1,752 @@
+% $ biblatex auxiliary file $
+% $ biblatex bbl format version 3.2 $
+% Do not modify the above lines!
+%
+% This is an auxiliary file used by the 'biblatex' package.
+% This file may safely be deleted. It will be recreated by
+% biber as required.
+%
+\begingroup
+\makeatletter
+\@ifundefined{ver@biblatex.sty}
+  {\@latex@error
+     {Missing 'biblatex' package}
+     {The bibliography requires the 'biblatex' package.}
+      \aftergroup\endinput}
+  {}
+\endgroup
+
+
+\refsection{0}
+  \datalist[entry]{nyt/global//global/global}
+    \entry{ably_long_polling}{online}{}
+      \name{author}{1}{}{%
+        {{un=0,uniquepart=base,hash=141ee2d4cc415ca555e3bf2380c57ecc}{%
+           family={{Ably}},
+           familyi={A\bibinitperiod}}}%
+      }
+      \strng{namehash}{141ee2d4cc415ca555e3bf2380c57ecc}
+      \strng{fullhash}{141ee2d4cc415ca555e3bf2380c57ecc}
+      \strng{bibnamehash}{141ee2d4cc415ca555e3bf2380c57ecc}
+      \strng{authorbibnamehash}{141ee2d4cc415ca555e3bf2380c57ecc}
+      \strng{authornamehash}{141ee2d4cc415ca555e3bf2380c57ecc}
+      \strng{authorfullhash}{141ee2d4cc415ca555e3bf2380c57ecc}
+      \field{sortinit}{A}
+      \field{sortinithash}{2f401846e2029bad6b3ecc16d50031e2}
+      \field{labeldatesource}{nodate}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{title}{Long Polling}
+      \verb{urlraw}
+      \verb https://ably.com/topic/long-polling
+      \endverb
+      \verb{url}
+      \verb https://ably.com/topic/long-polling
+      \endverb
+    \endentry
+    \entry{cisco2020}{report}{}
+      \name{author}{1}{}{%
+        {{un=0,uniquepart=base,hash=7b1d1185b835814de783483f686e9825}{%
+           family={{Cisco}},
+           familyi={C\bibinitperiod}}}%
+      }
+      \list{institution}{1}{%
+        {Cisco Systems}%
+      }
+      \strng{namehash}{7b1d1185b835814de783483f686e9825}
+      \strng{fullhash}{7b1d1185b835814de783483f686e9825}
+      \strng{bibnamehash}{7b1d1185b835814de783483f686e9825}
+      \strng{authorbibnamehash}{7b1d1185b835814de783483f686e9825}
+      \strng{authornamehash}{7b1d1185b835814de783483f686e9825}
+      \strng{authorfullhash}{7b1d1185b835814de783483f686e9825}
+      \field{sortinit}{C}
+      \field{sortinithash}{4d103a86280481745c9c897c925753c0}
+      \field{extradatescope}{labelyear}
+      \field{labeldatesource}{}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{title}{Cisco Annual Internet Report (2018–2023) White Paper}
+      \field{type}{techreport}
+      \field{year}{2020}
+      \verb{urlraw}
+      \verb https://www.cisco.com/c/en/us/solutions/collateral/executive-perspectives/annual-internet-report-white-paper.pdf
+      \endverb
+      \verb{url}
+      \verb https://www.cisco.com/c/en/us/solutions/collateral/executive-perspectives/annual-internet-report-white-paper.pdf
+      \endverb
+    \endentry
+    \entry{donovan2016go}{book}{}
+      \name{author}{2}{}{%
+        {{un=0,uniquepart=base,hash=87a7b3a183bd76a052f571ec78de03ed}{%
+           family={Donovan},
+           familyi={D\bibinitperiod},
+           given={Alan\bibnamedelimb A.\bibnamedelimi A.},
+           giveni={A\bibinitperiod\bibinitdelim A\bibinitperiod\bibinitdelim A\bibinitperiod},
+           givenun=0}}%
+        {{un=0,uniquepart=base,hash=cef3a18f3097ba31cc4cf18c95bfdfbc}{%
+           family={Kernighan},
+           familyi={K\bibinitperiod},
+           given={Brian\bibnamedelima W.},
+           giveni={B\bibinitperiod\bibinitdelim W\bibinitperiod},
+           givenun=0}}%
+      }
+      \list{publisher}{1}{%
+        {Addison-Wesley Professional}%
+      }
+      \strng{namehash}{1abc4d6494e6783dc4988680f58adcc6}
+      \strng{fullhash}{1abc4d6494e6783dc4988680f58adcc6}
+      \strng{bibnamehash}{1abc4d6494e6783dc4988680f58adcc6}
+      \strng{authorbibnamehash}{1abc4d6494e6783dc4988680f58adcc6}
+      \strng{authornamehash}{1abc4d6494e6783dc4988680f58adcc6}
+      \strng{authorfullhash}{1abc4d6494e6783dc4988680f58adcc6}
+      \field{sortinit}{D}
+      \field{sortinithash}{6f385f66841fb5e82009dc833c761848}
+      \field{extradatescope}{labelyear}
+      \field{labeldatesource}{}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{title}{The Go Programming Language}
+      \field{year}{2016}
+      \verb{urlraw}
+      \verb https://www.gopl.io/
+      \endverb
+      \verb{url}
+      \verb https://www.gopl.io/
+      \endverb
+    \endentry
+    \entry{ffmpeg}{online}{}
+      \name{author}{1}{}{%
+        {{un=0,uniquepart=base,hash=c6822fecd09163125469db27944e993b}{%
+           family={{FFmpeg}},
+           familyi={F\bibinitperiod}}}%
+      }
+      \strng{namehash}{c6822fecd09163125469db27944e993b}
+      \strng{fullhash}{c6822fecd09163125469db27944e993b}
+      \strng{bibnamehash}{c6822fecd09163125469db27944e993b}
+      \strng{authorbibnamehash}{c6822fecd09163125469db27944e993b}
+      \strng{authornamehash}{c6822fecd09163125469db27944e993b}
+      \strng{authorfullhash}{c6822fecd09163125469db27944e993b}
+      \field{sortinit}{F}
+      \field{sortinithash}{2638baaa20439f1b5a8f80c6c08a13b4}
+      \field{labeldatesource}{nodate}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{title}{FFmpeg Formats Documentation}
+      \verb{urlraw}
+      \verb https://ffmpeg.org/ffmpeg-formats.html
+      \endverb
+      \verb{url}
+      \verb https://ffmpeg.org/ffmpeg-formats.html
+      \endverb
+    \endentry
+    \entry{gadban_analyzing_2021}{article}{}
+      \name{author}{2}{}{%
+        {{un=0,uniquepart=base,hash=5a57ffc5edf6bd77dd66abf4f0ddaabf}{%
+           family={Gadban},
+           familyi={G\bibinitperiod},
+           given={Frank},
+           giveni={F\bibinitperiod},
+           givenun=0}}%
+        {{un=0,uniquepart=base,hash=585536a36e8fdbd9c0aeb43b9e7084c7}{%
+           family={Kunkel},
+           familyi={K\bibinitperiod},
+           given={Julian},
+           giveni={J\bibinitperiod},
+           givenun=0}}%
+      }
+      \list{publisher}{1}{%
+        {Multidisciplinary Digital Publishing Institute}%
+      }
+      \strng{namehash}{7c3745a7af0374c7570a81923776bbf9}
+      \strng{fullhash}{7c3745a7af0374c7570a81923776bbf9}
+      \strng{bibnamehash}{7c3745a7af0374c7570a81923776bbf9}
+      \strng{authorbibnamehash}{7c3745a7af0374c7570a81923776bbf9}
+      \strng{authornamehash}{7c3745a7af0374c7570a81923776bbf9}
+      \strng{authorfullhash}{7c3745a7af0374c7570a81923776bbf9}
+      \field{sortinit}{G}
+      \field{sortinithash}{32d67eca0634bf53703493fb1090a2e8}
+      \field{extradatescope}{labelyear}
+      \field{labeldatesource}{}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{issn}{2076-3417}
+      \field{journaltitle}{Applied Sciences}
+      \field{month}{1}
+      \field{number}{18}
+      \field{title}{Analyzing the Performance of the S3 Object Storage API for HPC Workloads}
+      \field{urlday}{14}
+      \field{urlmonth}{11}
+      \field{urlyear}{2025}
+      \field{volume}{11}
+      \field{year}{2021}
+      \field{dateera}{ce}
+      \field{urldateera}{ce}
+      \field{pages}{8540}
+      \range{pages}{1}
+      \verb{doi}
+      \verb 10.3390/app11188540
+      \endverb
+      \verb{urlraw}
+      \verb https://www.mdpi.com/2076-3417/11/18/8540
+      \endverb
+      \verb{url}
+      \verb https://www.mdpi.com/2076-3417/11/18/8540
+      \endverb
+    \endentry
+    \entry{gamma1994design}{book}{}
+      \name{author}{4}{}{%
+        {{un=0,uniquepart=base,hash=abd927bf30d6566be0ac66a66e893fdd}{%
+           family={Gamma},
+           familyi={G\bibinitperiod},
+           given={Erich},
+           giveni={E\bibinitperiod},
+           givenun=0}}%
+        {{un=0,uniquepart=base,hash=233f891813bda0f3920985f97a4a7554}{%
+           family={Helm},
+           familyi={H\bibinitperiod},
+           given={Richard},
+           giveni={R\bibinitperiod},
+           givenun=0}}%
+        {{un=0,uniquepart=base,hash=fd79e5e249b219ff553fc2d811104d78}{%
+           family={Johnson},
+           familyi={J\bibinitperiod},
+           given={Ralph},
+           giveni={R\bibinitperiod},
+           givenun=0}}%
+        {{un=0,uniquepart=base,hash=e032589f0b9a38804483ab7cf5ccad7f}{%
+           family={Vlissides},
+           familyi={V\bibinitperiod},
+           given={John},
+           giveni={J\bibinitperiod},
+           givenun=0}}%
+      }
+      \list{publisher}{1}{%
+        {Addison-Wesley Professional}%
+      }
+      \strng{namehash}{4d2492409a24d4ed208ae6670cb91945}
+      \strng{fullhash}{5cb4a6d7baf30d11bae6682eca698b4f}
+      \strng{bibnamehash}{4d2492409a24d4ed208ae6670cb91945}
+      \strng{authorbibnamehash}{4d2492409a24d4ed208ae6670cb91945}
+      \strng{authornamehash}{4d2492409a24d4ed208ae6670cb91945}
+      \strng{authorfullhash}{5cb4a6d7baf30d11bae6682eca698b4f}
+      \field{sortinit}{G}
+      \field{sortinithash}{32d67eca0634bf53703493fb1090a2e8}
+      \field{extradatescope}{labelyear}
+      \field{labeldatesource}{}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{isbn}{978-0201633610}
+      \field{title}{Design Patterns: Elements of Reusable Object-Oriented Software}
+      \field{year}{1994}
+    \endentry
+    \entry{iso25010_2011}{report}{}
+      \name{author}{1}{}{%
+        {{un=0,uniquepart=base,hash=0828a8408614177181026ea908d5594a}{%
+           family={{ISO/IEC}},
+           familyi={I\bibinitperiod}}}%
+      }
+      \list{institution}{1}{%
+        {International Organization for Standardization}%
+      }
+      \strng{namehash}{0828a8408614177181026ea908d5594a}
+      \strng{fullhash}{0828a8408614177181026ea908d5594a}
+      \strng{bibnamehash}{0828a8408614177181026ea908d5594a}
+      \strng{authorbibnamehash}{0828a8408614177181026ea908d5594a}
+      \strng{authornamehash}{0828a8408614177181026ea908d5594a}
+      \strng{authorfullhash}{0828a8408614177181026ea908d5594a}
+      \field{sortinit}{I}
+      \field{sortinithash}{8d291c51ee89b6cd86bf5379f0b151d8}
+      \field{extradatescope}{labelyear}
+      \field{labeldatesource}{}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{number}{ISO/IEC 25010:2011}
+      \field{title}{{ISO/IEC 25010:2011} Systems and software engineering --- Systems and software Quality Requirements and Evaluation ({SQuaRE}) --- System and software quality models}
+      \field{type}{Standard}
+      \field{year}{2011}
+      \verb{urlraw}
+      \verb https://www.iso.org/standard/35733.html
+      \endverb
+      \verb{url}
+      \verb https://www.iso.org/standard/35733.html
+      \endverb
+    \endentry
+    \entry{jain_que_2025}{online}{}
+      \name{author}{2}{}{%
+        {{un=0,uniquepart=base,hash=238f43ce9bbd0aef6e3e9028bb4c1386}{%
+           family={Jain},
+           familyi={J\bibinitperiod},
+           given={Anushtha},
+           giveni={A\bibinitperiod},
+           givenun=0}}%
+        {{un=0,uniquepart=base,hash=21d257bf09444379d2e4904544a4d34c}{%
+           family={Solutions},
+           familyi={S\bibinitperiod},
+           given={Visure},
+           giveni={V\bibinitperiod},
+           givenun=0}}%
+      }
+      \strng{namehash}{4484c0b831ca59f7a5847ffcbba0c91d}
+      \strng{fullhash}{4484c0b831ca59f7a5847ffcbba0c91d}
+      \strng{bibnamehash}{4484c0b831ca59f7a5847ffcbba0c91d}
+      \strng{authorbibnamehash}{4484c0b831ca59f7a5847ffcbba0c91d}
+      \strng{authornamehash}{4484c0b831ca59f7a5847ffcbba0c91d}
+      \strng{authorfullhash}{4484c0b831ca59f7a5847ffcbba0c91d}
+      \field{sortinit}{J}
+      \field{sortinithash}{b2f54a9081ace9966a7cb9413811edb4}
+      \field{extradatescope}{labelyear}
+      \field{labeldatesource}{}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{shorttitle}
+      \field{abstract}{Optimice la gestión de sus requisitos no funcionales. Comience su prueba gratuita de 30 días y agilice su proceso de gestión de requisitos con Visure Solutions.}
+      \field{day}{7}
+      \field{langid}{spanish}
+      \field{month}{5}
+      \field{shorttitle}{¿Qué son los requisitos no funcionales?}
+      \field{title}{¿Qué son los requisitos no funcionales? Tipos, ejemplos y enfoques}
+      \field{titleaddon}{Visure Solutions}
+      \field{urlday}{13}
+      \field{urlmonth}{3}
+      \field{urlyear}{2026}
+      \field{year}{2025}
+      \field{dateera}{ce}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://visuresolutions.com/es/gu%C3%ADa-de-limosna/requerimientos-no-funcionales/
+      \endverb
+      \verb{url}
+      \verb https://visuresolutions.com/es/gu%C3%ADa-de-limosna/requerimientos-no-funcionales/
+      \endverb
+    \endentry
+    \entry{katsenou2021bitrate}{article}{}
+      \name{author}{3}{}{%
+        {{un=0,uniquepart=base,hash=63ca29e729d803d8e514b714553493e7}{%
+           family={Katsenou},
+           familyi={K\bibinitperiod},
+           given={Angeliki\bibnamedelima V.},
+           giveni={A\bibinitperiod\bibinitdelim V\bibinitperiod},
+           givenun=0}}%
+        {{un=0,uniquepart=base,hash=a7f9bddf5e596be618af8532f9e82c9a}{%
+           family={Sole},
+           familyi={S\bibinitperiod},
+           given={Joel},
+           giveni={J\bibinitperiod},
+           givenun=0}}%
+        {{un=0,uniquepart=base,hash=7d1e44b014796e3decf59300c202aa8f}{%
+           family={Bull},
+           familyi={B\bibinitperiod},
+           given={David\bibnamedelima R.},
+           giveni={D\bibinitperiod\bibinitdelim R\bibinitperiod},
+           givenun=0}}%
+      }
+      \strng{namehash}{7dac3892dfc8fbcb2ec01feca9f1f8e8}
+      \strng{fullhash}{7dac3892dfc8fbcb2ec01feca9f1f8e8}
+      \strng{bibnamehash}{7dac3892dfc8fbcb2ec01feca9f1f8e8}
+      \strng{authorbibnamehash}{7dac3892dfc8fbcb2ec01feca9f1f8e8}
+      \strng{authornamehash}{7dac3892dfc8fbcb2ec01feca9f1f8e8}
+      \strng{authorfullhash}{7dac3892dfc8fbcb2ec01feca9f1f8e8}
+      \field{sortinit}{K}
+      \field{sortinithash}{c02bf6bff1c488450c352b40f5d853ab}
+      \field{extradatescope}{labelyear}
+      \field{labeldatesource}{}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{journaltitle}{IEEE Open Journal of Signal Processing}
+      \field{title}{Efficient Bitrate Ladder Construction for Content-Optimized Adaptive Video Streaming}
+      \field{volume}{2}
+      \field{year}{2021}
+      \field{pages}{496\bibrangedash 511}
+      \range{pages}{16}
+      \verb{doi}
+      \verb 10.1109/OJSP.2021.3086691
+      \endverb
+    \endentry
+    \entry{kleppmann2017data}{book}{}
+      \name{author}{1}{}{%
+        {{un=0,uniquepart=base,hash=34b8d5b1d29d175527a6642f3ec8a76d}{%
+           family={Kleppmann},
+           familyi={K\bibinitperiod},
+           given={Martin},
+           giveni={M\bibinitperiod},
+           givenun=0}}%
+      }
+      \list{publisher}{1}{%
+        {O'Reilly Media}%
+      }
+      \strng{namehash}{34b8d5b1d29d175527a6642f3ec8a76d}
+      \strng{fullhash}{34b8d5b1d29d175527a6642f3ec8a76d}
+      \strng{bibnamehash}{34b8d5b1d29d175527a6642f3ec8a76d}
+      \strng{authorbibnamehash}{34b8d5b1d29d175527a6642f3ec8a76d}
+      \strng{authornamehash}{34b8d5b1d29d175527a6642f3ec8a76d}
+      \strng{authorfullhash}{34b8d5b1d29d175527a6642f3ec8a76d}
+      \field{sortinit}{K}
+      \field{sortinithash}{c02bf6bff1c488450c352b40f5d853ab}
+      \field{extradatescope}{labelyear}
+      \field{labeldatesource}{}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{title}{Designing Data-Intensive Applications: The Big Ideas Behind Reliable, Scalable, and Maintainable Systems}
+      \field{year}{2017}
+      \verb{urlraw}
+      \verb https://dataintensive.net/
+      \endverb
+      \verb{url}
+      \verb https://dataintensive.net/
+      \endverb
+    \endentry
+    \entry{minio_erasure}{online}{}
+      \name{author}{1}{}{%
+        {{un=0,uniquepart=base,hash=ee1eec8a423519087f560a6f18334e61}{%
+           family={{MinIO Documentation}},
+           familyi={M\bibinitperiod}}}%
+      }
+      \strng{namehash}{ee1eec8a423519087f560a6f18334e61}
+      \strng{fullhash}{ee1eec8a423519087f560a6f18334e61}
+      \strng{bibnamehash}{ee1eec8a423519087f560a6f18334e61}
+      \strng{authorbibnamehash}{ee1eec8a423519087f560a6f18334e61}
+      \strng{authornamehash}{ee1eec8a423519087f560a6f18334e61}
+      \strng{authorfullhash}{ee1eec8a423519087f560a6f18334e61}
+      \field{sortinit}{M}
+      \field{sortinithash}{4625c616857f13d17ce56f7d4f97d451}
+      \field{labeldatesource}{nodate}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{title}{Erasure Coding}
+      \verb{urlraw}
+      \verb https://min.io/docs/minio/linux/concepts/erasure-coding.html
+      \endverb
+      \verb{url}
+      \verb https://min.io/docs/minio/linux/concepts/erasure-coding.html
+      \endverb
+    \endentry
+    \entry{newman2021microservices}{book}{}
+      \name{author}{1}{}{%
+        {{un=0,uniquepart=base,hash=b6be43602c2787d279f8522a7d9713db}{%
+           family={Newman},
+           familyi={N\bibinitperiod},
+           given={Sam},
+           giveni={S\bibinitperiod},
+           givenun=0}}%
+      }
+      \list{publisher}{1}{%
+        {O'Reilly Media}%
+      }
+      \strng{namehash}{b6be43602c2787d279f8522a7d9713db}
+      \strng{fullhash}{b6be43602c2787d279f8522a7d9713db}
+      \strng{bibnamehash}{b6be43602c2787d279f8522a7d9713db}
+      \strng{authorbibnamehash}{b6be43602c2787d279f8522a7d9713db}
+      \strng{authornamehash}{b6be43602c2787d279f8522a7d9713db}
+      \strng{authorfullhash}{b6be43602c2787d279f8522a7d9713db}
+      \field{sortinit}{N}
+      \field{sortinithash}{22369a73d5f88983a108b63f07f37084}
+      \field{extradatescope}{labelyear}
+      \field{labeldatesource}{}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{edition}{2nd}
+      \field{title}{Building Microservices: Designing Fine-Grained Systems}
+      \field{year}{2021}
+      \verb{urlraw}
+      \verb https://samnewman.io/books/building_microservices/
+      \endverb
+      \verb{url}
+      \verb https://samnewman.io/books/building_microservices/
+      \endverb
+    \endentry
+    \entry{parchami2021argos}{article}{}
+      \true{moreauthor}
+      \true{morelabelname}
+      \name{author}{1}{}{%
+        {{un=0,uniquepart=base,hash=41507f0fe0e8d72226a464fa2ca106b4}{%
+           family={Parchami},
+           familyi={P\bibinitperiod},
+           given={N.},
+           giveni={N\bibinitperiod},
+           givenun=0}}%
+      }
+      \list{publisher}{1}{%
+        {IEEE}%
+      }
+      \strng{namehash}{d3a4ae9dab619dc255cabb4f62abc188}
+      \strng{fullhash}{d3a4ae9dab619dc255cabb4f62abc188}
+      \strng{bibnamehash}{d3a4ae9dab619dc255cabb4f62abc188}
+      \strng{authorbibnamehash}{d3a4ae9dab619dc255cabb4f62abc188}
+      \strng{authornamehash}{d3a4ae9dab619dc255cabb4f62abc188}
+      \strng{authorfullhash}{d3a4ae9dab619dc255cabb4f62abc188}
+      \field{sortinit}{P}
+      \field{sortinithash}{ff3bcf24f47321b42cb156c2cc8a8422}
+      \field{extradatescope}{labelyear}
+      \field{labeldatesource}{}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{journaltitle}{IEEE Micro}
+      \field{number}{5}
+      \field{title}{Argos: Google's Warehouse-Scale Video Processing Unit}
+      \field{volume}{41}
+      \field{year}{2021}
+      \verb{urlraw}
+      \verb https://ieeexplore.ieee.org/document/9351740
+      \endverb
+      \verb{url}
+      \verb https://ieeexplore.ieee.org/document/9351740
+      \endverb
+    \endentry
+    \entry{picta}{online}{}
+      \field{sortinit}{P}
+      \field{sortinithash}{ff3bcf24f47321b42cb156c2cc8a8422}
+      \field{extradatescope}{labelyear}
+      \field{labeldatesource}{url}
+      \field{labeltitlesource}{title}
+      \field{title}{Picta {|} Dale Play!}
+      \field{urlday}{27}
+      \field{urlmonth}{11}
+      \field{urlyear}{2025}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://www.picta.cu/about
+      \endverb
+      \verb{url}
+      \verb https://www.picta.cu/about
+      \endverb
+    \endentry
+    \entry{rabbitmq_tutorial}{online}{}
+      \name{author}{1}{}{%
+        {{un=0,uniquepart=base,hash=7eaa993723e57b3bfc99923c196e2e17}{%
+           family={{RabbitMQ}},
+           familyi={R\bibinitperiod}}}%
+      }
+      \strng{namehash}{7eaa993723e57b3bfc99923c196e2e17}
+      \strng{fullhash}{7eaa993723e57b3bfc99923c196e2e17}
+      \strng{bibnamehash}{7eaa993723e57b3bfc99923c196e2e17}
+      \strng{authorbibnamehash}{7eaa993723e57b3bfc99923c196e2e17}
+      \strng{authornamehash}{7eaa993723e57b3bfc99923c196e2e17}
+      \strng{authorfullhash}{7eaa993723e57b3bfc99923c196e2e17}
+      \field{sortinit}{R}
+      \field{sortinithash}{5e1c39a9d46ffb6bebd8f801023a9486}
+      \field{labeldatesource}{nodate}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{title}{RabbitMQ tutorial - Work Queues}
+      \verb{urlraw}
+      \verb https://www.rabbitmq.com/tutorials/tutorial-two-python
+      \endverb
+      \verb{url}
+      \verb https://www.rabbitmq.com/tutorials/tutorial-two-python
+      \endverb
+    \endentry
+    \entry{schwaber2020scrum}{book}{}
+      \name{author}{2}{}{%
+        {{un=0,uniquepart=base,hash=ee6f08fcba839e09471a0bc69152b6a5}{%
+           family={Schwaber},
+           familyi={S\bibinitperiod},
+           given={Ken},
+           giveni={K\bibinitperiod},
+           givenun=0}}%
+        {{un=0,uniquepart=base,hash=6e3f26f6f816a26c6ab36bc7a899bcde}{%
+           family={Sutherland},
+           familyi={S\bibinitperiod},
+           given={Jeff},
+           giveni={J\bibinitperiod},
+           givenun=0}}%
+      }
+      \list{publisher}{1}{%
+        {Scrum.org}%
+      }
+      \strng{namehash}{303ea1dc92fd8c772eac56316b2074ef}
+      \strng{fullhash}{303ea1dc92fd8c772eac56316b2074ef}
+      \strng{bibnamehash}{303ea1dc92fd8c772eac56316b2074ef}
+      \strng{authorbibnamehash}{303ea1dc92fd8c772eac56316b2074ef}
+      \strng{authornamehash}{303ea1dc92fd8c772eac56316b2074ef}
+      \strng{authorfullhash}{303ea1dc92fd8c772eac56316b2074ef}
+      \field{sortinit}{S}
+      \field{sortinithash}{b164b07b29984b41daf1e85279fbc5ab}
+      \field{extradatescope}{labelyear}
+      \field{labeldatesource}{}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{title}{The Scrum Guide}
+      \field{year}{2020}
+      \verb{urlraw}
+      \verb https://scrumguides.org/docs/scrumguide/v2020/2020-Scrum-Guide-Spanish.pdf
+      \endverb
+      \verb{url}
+      \verb https://scrumguides.org/docs/scrumguide/v2020/2020-Scrum-Guide-Spanish.pdf
+      \endverb
+    \endentry
+    \entry{sommerville2016software}{book}{}
+      \name{author}{1}{}{%
+        {{un=0,uniquepart=base,hash=70341b3bfcce7026902f4eb1e4111b58}{%
+           family={Sommerville},
+           familyi={S\bibinitperiod},
+           given={Ian},
+           giveni={I\bibinitperiod},
+           givenun=0}}%
+      }
+      \list{publisher}{1}{%
+        {Pearson}%
+      }
+      \strng{namehash}{70341b3bfcce7026902f4eb1e4111b58}
+      \strng{fullhash}{70341b3bfcce7026902f4eb1e4111b58}
+      \strng{bibnamehash}{70341b3bfcce7026902f4eb1e4111b58}
+      \strng{authorbibnamehash}{70341b3bfcce7026902f4eb1e4111b58}
+      \strng{authornamehash}{70341b3bfcce7026902f4eb1e4111b58}
+      \strng{authorfullhash}{70341b3bfcce7026902f4eb1e4111b58}
+      \field{sortinit}{S}
+      \field{sortinithash}{b164b07b29984b41daf1e85279fbc5ab}
+      \field{extradatescope}{labelyear}
+      \field{labeldatesource}{}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{edition}{10th}
+      \field{title}{Software Engineering}
+      \field{year}{2016}
+      \verb{urlraw}
+      \verb https://www.pearson.com/en-us/subject-catalog/p/software-engineering/P200000003258/9780137503148
+      \endverb
+      \verb{url}
+      \verb https://www.pearson.com/en-us/subject-catalog/p/software-engineering/P200000003258/9780137503148
+      \endverb
+    \endentry
+    \entry{tanenbaum2015modern}{book}{}
+      \name{author}{2}{}{%
+        {{un=0,uniquepart=base,hash=2414455c999bc471f803cd14fdea939d}{%
+           family={Tanenbaum},
+           familyi={T\bibinitperiod},
+           given={Andrew\bibnamedelima S.},
+           giveni={A\bibinitperiod\bibinitdelim S\bibinitperiod},
+           givenun=0}}%
+        {{un=0,uniquepart=base,hash=02997b67b6ffe1ea8e813dd2f362f33d}{%
+           family={Bos},
+           familyi={B\bibinitperiod},
+           given={Herbert},
+           giveni={H\bibinitperiod},
+           givenun=0}}%
+      }
+      \list{publisher}{1}{%
+        {Pearson}%
+      }
+      \strng{namehash}{da75650913b9d6ae1cb262f4e7389a5c}
+      \strng{fullhash}{da75650913b9d6ae1cb262f4e7389a5c}
+      \strng{bibnamehash}{da75650913b9d6ae1cb262f4e7389a5c}
+      \strng{authorbibnamehash}{da75650913b9d6ae1cb262f4e7389a5c}
+      \strng{authornamehash}{da75650913b9d6ae1cb262f4e7389a5c}
+      \strng{authorfullhash}{da75650913b9d6ae1cb262f4e7389a5c}
+      \field{sortinit}{T}
+      \field{sortinithash}{9af77f0292593c26bde9a56e688eaee9}
+      \field{extradatescope}{labelyear}
+      \field{labeldatesource}{}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{edition}{4th}
+      \field{title}{Modern Operating Systems}
+      \field{year}{2015}
+      \verb{urlraw}
+      \verb https://www.pearson.com/en-us/subject-catalog/p/modern-operating-systems/P200000003295/9780137618880
+      \endverb
+      \verb{url}
+      \verb https://www.pearson.com/en-us/subject-catalog/p/modern-operating-systems/P200000003295/9780137618880
+      \endverb
+    \endentry
+    \entry{go_concurrency}{online}{}
+      \name{author}{1}{}{%
+        {{un=0,uniquepart=base,hash=fd8d286ba5df2d959dd78d365c991289}{%
+           family={{The Go Authors}},
+           familyi={T\bibinitperiod}}}%
+      }
+      \strng{namehash}{fd8d286ba5df2d959dd78d365c991289}
+      \strng{fullhash}{fd8d286ba5df2d959dd78d365c991289}
+      \strng{bibnamehash}{fd8d286ba5df2d959dd78d365c991289}
+      \strng{authorbibnamehash}{fd8d286ba5df2d959dd78d365c991289}
+      \strng{authornamehash}{fd8d286ba5df2d959dd78d365c991289}
+      \strng{authorfullhash}{fd8d286ba5df2d959dd78d365c991289}
+      \field{sortinit}{T}
+      \field{sortinithash}{9af77f0292593c26bde9a56e688eaee9}
+      \field{labeldatesource}{nodate}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{title}{Effective Go: Concurrency}
+      \verb{urlraw}
+      \verb https://go.dev/doc/effective_go#concurrency
+      \endverb
+      \verb{url}
+      \verb https://go.dev/doc/effective_go#concurrency
+      \endverb
+    \endentry
+    \entry{um_contenedor}{online}{}
+      \name{author}{1}{}{%
+        {{un=0,uniquepart=base,hash=c7a54c511b877d64a96622b8898cb987}{%
+           family={{Universidad de Murcia}},
+           familyi={U\bibinitperiod}}}%
+      }
+      \strng{namehash}{c7a54c511b877d64a96622b8898cb987}
+      \strng{fullhash}{c7a54c511b877d64a96622b8898cb987}
+      \strng{bibnamehash}{c7a54c511b877d64a96622b8898cb987}
+      \strng{authorbibnamehash}{c7a54c511b877d64a96622b8898cb987}
+      \strng{authornamehash}{c7a54c511b877d64a96622b8898cb987}
+      \strng{authorfullhash}{c7a54c511b877d64a96622b8898cb987}
+      \field{sortinit}{U}
+      \field{sortinithash}{6901a00e45705986ee5e7ca9fd39adca}
+      \field{labeldatesource}{nodate}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{title}{Contenedores multimedia}
+      \verb{urlraw}
+      \verb https://www.um.es/innova/OCW/informatica-para-universitarios/ipu_docs/multimedia/ipu_contenedores_y_grabacion.html
+      \endverb
+      \verb{url}
+      \verb https://www.um.es/innova/OCW/informatica-para-universitarios/ipu_docs/multimedia/ipu_contenedores_y_grabacion.html
+      \endverb
+    \endentry
+    \entry{noauthor_user_2023}{online}{}
+      \field{sortinit}{U}
+      \field{sortinithash}{6901a00e45705986ee5e7ca9fd39adca}
+      \field{extradatescope}{labelyear}
+      \field{labeldatesource}{}
+      \field{labeltitlesource}{shorttitle}
+      \field{day}{21}
+      \field{langid}{american}
+      \field{month}{4}
+      \field{shorttitle}{User Stories}
+      \field{title}{User Stories: An Agile Introduction}
+      \field{urlday}{13}
+      \field{urlmonth}{3}
+      \field{urlyear}{2026}
+      \field{year}{2023}
+      \field{dateera}{ce}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://agilemodeling.com/artifacts/userstory.htm
+      \endverb
+      \verb{url}
+      \verb https://agilemodeling.com/artifacts/userstory.htm
+      \endverb
+    \endentry
+    \entry{videomaker_muxing}{online}{}
+      \name{author}{1}{}{%
+        {{un=0,uniquepart=base,hash=456bb0b186825339667a065db9a669cc}{%
+           family={{Videomaker}},
+           familyi={V\bibinitperiod}}}%
+      }
+      \strng{namehash}{456bb0b186825339667a065db9a669cc}
+      \strng{fullhash}{456bb0b186825339667a065db9a669cc}
+      \strng{bibnamehash}{456bb0b186825339667a065db9a669cc}
+      \strng{authorbibnamehash}{456bb0b186825339667a065db9a669cc}
+      \strng{authornamehash}{456bb0b186825339667a065db9a669cc}
+      \strng{authorfullhash}{456bb0b186825339667a065db9a669cc}
+      \field{sortinit}{V}
+      \field{sortinithash}{afb52128e5b4dc4b843768c0113d673b}
+      \field{labeldatesource}{nodate}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{title}{Muxing: Why is it essential to video processing?}
+      \verb{urlraw}
+      \verb https://www.videomaker.com/how-to/editing/editing-technique/muxing-why-is-it-essential-to-video-processing/
+      \endverb
+      \verb{url}
+      \verb https://www.videomaker.com/how-to/editing/editing-technique/muxing-why-is-it-essential-to-video-processing/
+      \endverb
+    \endentry
+  \enddatalist
+\endrefsection
+\endinput
+

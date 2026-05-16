@@ -1,0 +1,332 @@
+\appendix
+
+% ─────────────────────────────────────────────────────────────────────────────
+\chapter{Código fuente del simulador de carga}
+% ─────────────────────────────────────────────────────────────────────────────
+
+El siguiente código corresponde al simulador de carga desarrollado en Go para la
+validación experimental del microservicio. El simulador instancia 50 usuarios
+concurrentes que realizan solicitudes aleatorias de recursos multimedia en distintas
+calidades, implementando el patrón de long-polling para consultar el estado de los
+jobs en procesamiento.
+
+\begin{lstlisting}[language=Go, caption={Simulador de carga para validación experimental}, label={lst:simulator}]
+package main
+
+import (
+    "encoding/json"
+    "fmt"
+    "log"
+    "math/rand"
+    "net/http"
+    "sync/atomic"
+    "time"
+
+    "github.com/gin-gonic/gin"
+)
+
+const (
+    Users           = 50
+    ServiceURL      = "http://localhost:8080"
+    VerifyPort      = ":3000"
+    RequestInterval = 3 * time.Minute
+)
+
+var (
+    requests uint64
+    errors   uint64
+    success  uint64
+)
+
+type JobResponse struct {
+    JobID int64 `json:"job_id"`
+}
+
+type JobStatus struct {
+    Status      string `json:"status"`
+    DownloadURL string `json:"download_url"`
+    Error       string `json:"error,omitempty"`
+}
+
+var (
+    videos = []string{
+        "2", // dispatch
+        "3", // the_boys_5x01
+        "4", // avatar
+    }
+
+    qualities = []string{
+        "low",
+        "medium",
+        "high",
+        "pro",
+    }
+)
+
+func main() {
+    go startVerifyServer()
+    time.Sleep(time.Second)
+    go printMetrics()
+    log.Printf("starting %d fake users...\n", Users)
+    for i := 0; i < Users; i++ {
+        go simulateUser(i)
+    }
+    select {}
+}
+
+func startVerifyServer() {
+    r := gin.Default()
+    r.POST("/api/auth/check", func(c *gin.Context) {
+        c.Status(http.StatusOK)
+    })
+    log.Printf("fake verify server listening on %s\n", VerifyPort)
+    if err := r.Run(VerifyPort); err != nil {
+        log.Fatal(err)
+    }
+}
+
+func simulateUser(id int) {
+    client := &http.Client{Timeout: 60 * time.Second}
+    for {
+        video := randomVideo()
+        quality := randomQuality()
+        err := requestVideo(client, id, video, quality)
+        if err != nil {
+            atomic.AddUint64(&errors, 1)
+            log.Printf("[user %d] error: %v\n", id, err)
+        }
+        sleep := RequestInterval +
+            time.Duration(rand.Intn(3000))*time.Millisecond
+        time.Sleep(sleep)
+    }
+}
+
+func requestVideo(client *http.Client, userID int,
+    videoID string, quality string) error {
+
+    url := fmt.Sprintf("%s/download/%s/%s",
+        ServiceURL, videoID, quality)
+    req, err := http.NewRequest(http.MethodGet, url, nil)
+    if err != nil {
+        return err
+    }
+    req.Header.Set("Authorization",
+        fmt.Sprintf("fake-user-%d", userID))
+    start := time.Now()
+    resp, err := client.Do(req)
+    if err != nil {
+        return err
+    }
+    defer resp.Body.Close()
+    atomic.AddUint64(&requests, 1)
+    latency := time.Since(start)
+    log.Printf("[user %d] %s/%s -> %d (%v)",
+        userID, videoID, quality, resp.StatusCode, latency)
+    switch resp.StatusCode {
+    case http.StatusOK:
+        atomic.AddUint64(&success, 1)
+        return nil
+    case http.StatusAccepted:
+        var job JobResponse
+        if err := json.NewDecoder(resp.Body).Decode(&job); err != nil {
+            return err
+        }
+        return pollJob(client, userID, job.JobID)
+    default:
+        return fmt.Errorf("unexpected status: %d", resp.StatusCode)
+    }
+}
+
+func pollJob(client *http.Client, userID int,
+    jobID int64) error {
+
+    for {
+        url := fmt.Sprintf("%s/jobs/%d", ServiceURL, jobID)
+        req, err := http.NewRequest(http.MethodGet, url, nil)
+        if err != nil {
+            return err
+        }
+        req.Header.Set("Authorization",
+            fmt.Sprintf("fake-user-%d", userID))
+        resp, err := client.Do(req)
+        if err != nil {
+            return err
+        }
+        var status JobStatus
+        err = json.NewDecoder(resp.Body).Decode(&status)
+        resp.Body.Close()
+        if err != nil {
+            return err
+        }
+        switch status.Status {
+        case "completed":
+            atomic.AddUint64(&success, 1)
+            log.Printf("[user %d] job %d completed", userID, jobID)
+            return nil
+        case "failed":
+            return fmt.Errorf("job failed: %s", status.Error)
+        default:
+            time.Sleep(2 * time.Second)
+        }
+    }
+}
+
+func printMetrics() {
+    ticker := time.NewTicker(5 * time.Second)
+    for range ticker.C {
+        reqs := atomic.LoadUint64(&requests)
+        errs := atomic.LoadUint64(&errors)
+        ok := atomic.LoadUint64(&success)
+        log.Println("===================================")
+        log.Printf("requests: %d\n", reqs)
+        log.Printf("success : %d\n", ok)
+        log.Printf("errors  : %d\n", errs)
+        log.Println("===================================")
+    }
+}
+
+func randomVideo() string {
+    return videos[rand.Intn(len(videos))]
+}
+
+func randomQuality() string {
+    return qualities[rand.Intn(len(qualities))]
+}
+\end{lstlisting}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\chapter{Registro del monitor de almacenamiento}
+% ─────────────────────────────────────────────────────────────────────────────
+
+El siguiente registro corresponde a la salida del script de monitoreo del bucket
+\texttt{descargas} durante el experimento principal, con mediciones cada 30 segundos.
+Los momentos de mayor relevancia —inicio, picos y limpiezas LRU— están identificados
+en el Capítulo~3.
+
+\begin{lstlisting}[caption={Evolución del almacenamiento en bucket descargas}, label={lst:monitor}]
+2026/05/15 18:06:05   0B  0 objects  descargas
+2026/05/15 18:06:35   791MiB  3 objects  descargas
+2026/05/15 18:07:05   950MiB  5 objects  descargas
+2026/05/15 18:07:35   950MiB  5 objects  descargas
+2026/05/15 18:08:26   950MiB  5 objects  descargas
+2026/05/15 18:08:58   2.7GiB  7 objects  descargas
+2026/05/15 18:09:28   2.7GiB  7 objects  descargas
+2026/05/15 18:09:59   2.7GiB  7 objects  descargas
+2026/05/15 18:10:29   2.7GiB  7 objects  descargas
+2026/05/15 18:10:59   2.7GiB  7 objects  descargas
+2026/05/15 18:11:29   2.7GiB  7 objects  descargas
+2026/05/15 18:11:59   5.1GiB 11 objects  descargas
+2026/05/15 18:12:29   5.1GiB 11 objects  descargas
+2026/05/15 18:12:59   5.1GiB 11 objects  descargas
+2026/05/15 18:13:29   5.1GiB 11 objects  descargas
+2026/05/15 18:13:59   5.1GiB 11 objects  descargas
+2026/05/15 18:14:29   5.1GiB 11 objects  descargas
+2026/05/15 18:14:59   5.1GiB 11 objects  descargas
+2026/05/15 18:15:29   5.1GiB 11 objects  descargas
+2026/05/15 18:15:59   5.1GiB 11 objects  descargas
+2026/05/15 18:16:29   5.1GiB 11 objects  descargas
+2026/05/15 18:16:59   5.1GiB 11 objects  descargas
+2026/05/15 18:17:29   5.1GiB 11 objects  descargas
+2026/05/15 18:17:59   5.1GiB 11 objects  descargas
+2026/05/15 18:18:29   5.1GiB 11 objects  descargas
+2026/05/15 18:18:59   5.1GiB 11 objects  descargas
+2026/05/15 18:19:29   5.1GiB 11 objects  descargas
+2026/05/15 18:19:59   5.1GiB 11 objects  descargas
+2026/05/15 18:20:29   3.7GiB 10 objects  descargas  <- LRU: avatar/high
+2026/05/15 18:20:59   3.7GiB 10 objects  descargas
+2026/05/15 18:21:29   3.7GiB 10 objects  descargas
+2026/05/15 18:21:59   3.7GiB 10 objects  descargas
+2026/05/15 18:22:29   3.7GiB 10 objects  descargas
+2026/05/15 18:22:59   3.7GiB 10 objects  descargas
+2026/05/15 18:23:29   5.1GiB 11 objects  descargas  <- regeneracion
+2026/05/15 18:23:59   5.1GiB 11 objects  descargas
+2026/05/15 18:24:29   5.1GiB 11 objects  descargas
+2026/05/15 18:25:00   5.1GiB 11 objects  descargas
+2026/05/15 18:25:30   5.1GiB 11 objects  descargas
+2026/05/15 18:26:00   8.9GiB 12 objects  descargas  <- pico maximo
+2026/05/15 18:26:30   8.9GiB 12 objects  descargas
+2026/05/15 18:27:00   8.9GiB 12 objects  descargas
+2026/05/15 18:27:30   8.9GiB 12 objects  descargas
+2026/05/15 18:28:00   8.9GiB 12 objects  descargas
+2026/05/15 18:28:30   8.9GiB 12 objects  descargas
+2026/05/15 18:29:00   6.8GiB  9 objects  descargas  <- LRU: dispatch/pro,
+                                                          the_boys/pro,
+                                                          dispatch/low
+2026/05/15 18:29:30   6.8GiB  9 objects  descargas
+2026/05/15 18:30:00   6.7GiB  7 objects  descargas  <- LRU: dispatch/medium,
+                                                          dispatch/high
+2026/05/15 18:30:30   6.7GiB  7 objects  descargas
+2026/05/15 18:31:00   2.9GiB  6 objects  descargas  <- LRU: avatar/pro
+2026/05/15 18:31:30   2.9GiB  6 objects  descargas
+2026/05/15 18:32:00   2.9GiB  6 objects  descargas
+2026/05/15 18:32:30   2.9GiB  6 objects  descargas
+2026/05/15 18:33:00   2.9GiB  6 objects  descargas
+2026/05/15 18:33:30   2.9GiB  6 objects  descargas
+2026/05/15 18:34:00   2.9GiB  6 objects  descargas
+2026/05/15 18:34:30   2.9GiB  6 objects  descargas
+\end{lstlisting}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\chapter{Muestra representativa de logs del experimento}
+% ─────────────────────────────────────────────────────────────────────----------------------------------------------------------------
+El siguiente extracto presenta los momentos más relevantes registrados durante
+la ejecución del experimento, seleccionados para ilustrar los comportamientos
+descritos en el Capítulo~3.
+
+\section*{Primera oleada: solicitudes con variantes inexistentes (202)}
+
+\begin{lstlisting}[caption={Respuestas 202 en primera oleada con 50 usuarios}, label={lst:primera_oleada}]
+2026/05/15 18:06:13 | 202 | 879ms  | GET "/download/2/medium"
+2026/05/15 18:06:14 | 202 | 2.09s  | GET "/download/3/high"
+2026/05/15 18:06:14 | 202 | 2.09s  | GET "/download/4/pro"
+2026/05/15 18:06:14 | 202 | 2.09s  | GET "/download/3/low"
+2026/05/15 18:06:14 | 202 | 2.10s  | GET "/download/2/low"
+2026/05/15 18:06:14 | 202 | 2.10s  | GET "/download/3/medium"
+\end{lstlisting}
+
+\section*{Deduplicación de jobs: múltiples usuarios, mismo job\_id}
+
+\begin{lstlisting}[caption={Deduplicación de jobs bajo solicitudes concurrentes}, label={lst:dedup}]
+2026/05/15 18:06:18 | 200 | 5.54s  | GET "/jobs/45"
+2026/05/15 18:06:18 | 200 | 4.39s  | GET "/jobs/45"
+2026/05/15 18:06:18 | 200 | 5.67s  | GET "/jobs/45"
+2026/05/15 18:06:18 | 200 | 5.75s  | GET "/jobs/45"
+2026/05/15 18:06:19 | 200 | 5.87s  | GET "/jobs/45"
+2026/05/15 18:06:19 | 200 | 4.83s  | GET "/jobs/45"
+-- 8 usuarios resolvieron con el mismo job_id 45 --
+\end{lstlisting}
+
+\section*{Política LRU: borrados selectivos del cron job}
+
+\begin{lstlisting}[caption={Ejecuciones del cron job LRU con borrados selectivos}, label={lst:lru_logs}]
+2026/05/15 18:20:00 Init Cleanup Cron....
+2026/05/15 18:20:00 [CRON] Borrado: avatar/high.mp4
+
+2026/05/15 18:29:00 Init Cleanup Cron....
+2026/05/15 18:29:00 [CRON] Borrado: dispatch/pro.mp4
+2026/05/15 18:29:00 [CRON] Borrado: the_boys_5x01/pro.mp4
+2026/05/15 18:29:00 [CRON] Borrado: dispatch/low.mp4
+
+2026/05/15 18:30:00 Init Cleanup Cron....
+2026/05/15 18:30:00 [CRON] Borrado: dispatch/medium.mp4
+2026/05/15 18:30:00 [CRON] Borrado: dispatch/high.mp4
+
+2026/05/15 18:31:00 Init Cleanup Cron....
+2026/05/15 18:31:00 [CRON] Borrado: avatar/pro.mp4
+
+2026/05/15 18:32:00 Init Cleanup Cron....
+2026/05/15 18:32:00 Finish Cleanup Cron...no expired assets
+\end{lstlisting}
+
+\section*{Segunda oleada: respuestas directas con variantes disponibles (200)}
+
+\begin{lstlisting}[caption={Respuestas 200 directas en segunda oleada}, label={lst:segunda_oleada}]
+2026/05/15 18:26:34 | 200 |  5ms | GET "/download/3/medium"
+2026/05/15 18:26:34 | 200 |  8ms | GET "/download/4/high"
+2026/05/15 18:26:34 | 200 |  6ms | GET "/download/4/low"
+2026/05/15 18:26:34 | 200 |  7ms | GET "/download/3/medium"
+2026/05/15 18:26:34 | 200 | 22ms | GET "/download/3/high"
+2026/05/15 18:26:34 | 200 | 25ms | GET "/download/4/low"
+-- 50 solicitudes resueltas en 1-15ms, 0 errores --
+2026/05/15 18:29:39 requests: 100  success: 100  errors: 0
+\end{lstlisting}

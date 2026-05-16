@@ -1,0 +1,407 @@
+% filepath: Chapter1_mejorado.tex
+\chapter{Fundamentación Teórica}
+
+La gestión multimedia en plataformas de video enfrenta una tensión técnica permanente entre dos
+objetivos: garantizar disponibilidad inmediata de los recursos y minimizar el costo de almacenamiento
+y procesamiento. En escenarios de crecimiento sostenido de publicaciones, la estrategia de
+pre-generar y conservar de forma permanente múltiples variantes de calidad por cada recurso
+incrementa de manera acumulativa la huella de almacenamiento y la complejidad operativa.
+
+En este contexto, la presente investigación se orienta a un enfoque de generación bajo demanda y
+persistencia temporal de variantes multimedia en Picta, soportado por arquitectura de microservicios,
+mensajería asíncrona y almacenamiento de objetos. Este capítulo establece el basamento conceptual,
+revisa referentes de la industria, caracteriza el flujo actual de la plataforma, justifica el stack
+tecnológico seleccionado y define la metodología de desarrollo adoptada.
+
+\section{Bases conceptuales de la solución}
+
+La comprensión de la propuesta requiere establecer previamente un conjunto de 
+conceptos técnicos que articulan su diseño. Esta sección define los fundamentos 
+teóricos sobre los que se construye el microservicio: los principios de la 
+arquitectura de microservicios que justifican la separación funcional del 
+componente, el modelo de procesamiento asíncrono mediante colas de mensajes, 
+los conceptos del dominio multimedia relevantes —contenedor, muxing y 
+transcodificación—, la estrategia de persistencia temporal como mecanismo de 
+optimización de almacenamiento, y los criterios de calidad que guían la 
+evaluación del sistema.
+
+\subsection{Arquitectura de microservicios y desacoplamiento funcional}
+
+Una arquitectura de microservicios organiza el sistema en servicios pequeños, autónomos y
+desplegables de forma independiente, cada uno responsable de una capacidad de negocio bien definida
+\citep{newman2021microservices}. En contraste con un enfoque monolítico, este estilo arquitectónico
+favorece el escalado selectivo de componentes críticos sin escalar la aplicación de forma global, el
+aislamiento de fallos de manera que la degradación de un servicio no implique indisponibilidad total
+del sistema, y la evolución incremental del software con menor acoplamiento entre equipos y módulos.
+
+Este fundamento justifica la separación del procesamiento multimedia como una unidad funcional
+independiente dentro de la plataforma, delegando el resto de responsabilidades —publicación general,
+interfaz de usuario, gestión de canales— a componentes existentes.
+
+\subsection{Asincronismo, colas de mensajes y procesamiento en segundo plano}
+
+El procesamiento de recursos multimedia constituye una carga intensiva de CPU, memoria y entrada/salida.
+Ejecutarlo en el camino síncrono de una petición HTTP compromete la latencia del sistema y su
+estabilidad ante picos de concurrencia \citep{kleppmann2017data}. Para desacoplar la recepción de
+solicitudes de la ejecución del cómputo se adopta el patrón de colas de mensajes, ampliamente
+documentado en la literatura de sistemas distribuidos \citep{rabbitmq_tutorial}.
+
+Bajo este modelo el flujo general es: el cliente solicita una variante; la API valida y registra la
+solicitud; se publica una tarea en la cola; un proceso consumidor (\textit{worker}) consume y procesa
+la tarea; finalmente se persiste el resultado y se notifica el estado. Este esquema habilita el
+control de concurrencia, los reintentos ante fallos transitorios y la distribución de carga mediante
+múltiples workers \citep{newman2021microservices}.
+
+\subsection{Dominio multimedia: contenedor, codificación, muxing y transcodificación}
+
+El recurso audiovisual no es únicamente un archivo de video, sino una composición de flujos y
+metadatos agrupados dentro de un contenedor multimedia \citep{um_contenedor}. Los conceptos
+operativos relevantes para esta investigación son los siguientes.
+
+\begin{description}
+  \item[Contenedor multimedia:] estructura (por ejemplo, MP4) que agrupa flujos de video, audio y
+  metadatos sincronizados \citep{um_contenedor}.
+  \item[Muxing:] combinación de flujos ya codificados dentro de un contenedor, sin necesidad de
+  recodificación, lo que implica un costo computacional significativamente menor
+  \citep{ffmpeg,videomaker_muxing}.
+  \item[Transcodificación:] transformación de los parámetros de codificación —codec, resolución,
+  bitrate—, con un costo computacional considerablemente mayor \citep{ffmpeg}.
+\end{description}
+
+La distinción entre muxing y transcodificación es central para la propuesta, que prioriza el
+ensamblaje bajo demanda sobre la generación masiva de variantes recodificadas.
+
+\subsection{Persistencia temporal como estrategia de optimización de almacenamiento}
+
+La persistencia temporal consiste en materializar y conservar resultados generados únicamente durante
+una ventana de consumo útil, retirándolos cuando disminuye su probabilidad de acceso. En términos de
+ingeniería de capacidad, esta estrategia desplaza el costo desde el almacenamiento permanente de
+todo hacia el cómputo oportunista más almacenamiento efímero.
+
+Su implementación requiere el registro del último acceso por variante, la definición de reglas de
+expiración mediante TTL (\textit{time-to-live}), la ejecución de procesos de limpieza programados
+\citep{tanenbaum2015modern} y la trazabilidad del ciclo de vida para evitar la eliminación de recursos
+activos. Este enfoque es coherente con los principios de gestión eficiente de datos intensivos
+descritos por \citet{kleppmann2017data}.
+
+\subsection{Interacción mediante API HTTP y consulta de estado}
+
+La comunicación entre clientes y el microservicio se modela a través de una API HTTP
+\citep{newman2021microservices}. Dado que el procesamiento multimedia no es inmediato, se emplea un patrón de
+consulta de estado con sondeo controlado (\textit{long-polling}) \citep{ably_long_polling}, lo que
+evita bloquear conexiones de forma prolongada y mantiene una experiencia de uso predecible para el
+consumidor de la API.
+
+\subsection{Criterios de calidad técnica del sistema}
+
+La evaluación de la solución se orienta por criterios de calidad no funcionales establecidos en el
+estándar internacional ISO/IEC 25010 \citep{iso25010_2011}, el cual define un modelo de calidad del
+producto software ampliamente adoptado en la industria y la academia. Los criterios relevantes para
+el presente trabajo son:
+
+\begin{itemize}
+  \item \textbf{Disponibilidad:} capacidad de resolver solicitudes aun bajo carga variable.
+  \item \textbf{Escalabilidad horizontal:} posibilidad de incrementar la cantidad de workers para
+  absorber demanda creciente.
+  \item \textbf{Resiliencia:} tolerancia a fallos transitorios mediante reintentos en cola.
+  \item \textbf{Eficiencia de almacenamiento:} reducción de la redundancia persistente de variantes
+  no utilizadas.
+  \item \textbf{Observabilidad:} trazabilidad del ciclo de vida de cada solicitud de procesamiento.
+\end{itemize}
+
+\section{Sistemas homólogos}
+
+La revisión de referentes se orienta a identificar principios técnicos transferibles al contexto 
+de Picta, no a replicar infraestructuras de hiperescala. Se analizan tres referentes que abordan, 
+desde distintos ángulos, el problema de la eficiencia en el procesamiento y almacenamiento de 
+contenido multimedia a escala.
+
+\subsection{Netflix: Optimización adaptativa de escaleras de bitrates}
+
+Netflix es uno de los servicios de streaming de video más grandes del mundo, con un catálogo de 
+miles de títulos entregados a millones de usuarios simultáneos. Ante la diversidad de contenidos 
+—desde animaciones simples hasta películas de alta complejidad visual— la plataforma identificó 
+que aplicar una configuración uniforme de codificación a todo el catálogo resultaba ineficiente: 
+los contenidos simples consumían más bitrate del necesario, mientras que los complejos no 
+alcanzaban la calidad óptima. En respuesta, desarrolló un enfoque donde cada contenido recibe 
+una escalera de bitrates adaptada a su complejidad visual específica, lo que permite entregar 
+la misma calidad perceptual con menor consumo de datos \citep{katsenou2021bitrate}.
+
+Este referente es pertinente porque demuestra, a escala industrial, que las estrategias uniformes 
+de procesamiento introducen redundancia e ineficiencia. Los principios transferibles al presente 
+trabajo son: priorizar decisiones contextualizadas por recurso, evitar la generación masiva rígida 
+de variantes y optimizar el costo considerando el patrón real de consumo.
+
+\subsection{YouTube/Google: Argos (Video Processing Unit)}
+
+Argos es una unidad de procesamiento de video desarrollada por Google para gestionar la enorme 
+carga computacional que implica procesar los cientos de horas de video que se suben a YouTube 
+cada minuto. Su diseño se basa en la especialización del hardware y el software dedicados 
+exclusivamente al procesamiento multimedia, separando este plano de cómputo intensivo del resto 
+de la infraestructura general \citep{parchami2021argos}. Esto permite paralelizar las tareas, 
+mejorar la eficiencia energética y escalar la capacidad de procesamiento de forma independiente.
+
+Aunque esta investigación no aborda el diseño de hardware dedicado, adopta el principio 
+equivalente a nivel de software: separar el procesamiento audiovisual en workers especializados, 
+desacoplando el plano de cómputo pesado del flujo principal de la API, y escalando la capacidad 
+mediante unidades de trabajo homogéneas que pueden crecer horizontalmente según la demanda.
+
+\subsection{Cisco Annual Internet Report (2018--2023)}
+
+El Cisco Annual Internet Report es un informe técnico de referencia global que analiza las 
+tendencias del tráfico de Internet a lo largo de un período de cinco años. Sus proyecciones, 
+basadas en datos de infraestructura de red a escala mundial, respaldan cuantitativamente el 
+predominio del tráfico de video en Internet —aproximadamente el 82\,\% del total en el período 
+reportado— \citep{cisco2020}. Este crecimiento sostenido impone una presión estructural sobre 
+las plataformas de video, que deben optimizar de forma prioritaria su almacenamiento, entrega 
+y procesamiento audiovisual para mantener la sostenibilidad operativa.
+
+Este dato contextualiza y justifica la relevancia del problema abordado en la presente 
+investigación: en un entorno donde el video domina el tráfico global, la ineficiencia en la 
+gestión del almacenamiento multimedia no es un problema menor sino una limitación estructural 
+de creciente impacto.
+
+\subsection{Síntesis comparativa y pertinencia para Picta}
+
+\begin{longtable}{|p{3.2cm}|p{4.6cm}|p{5.2cm}|}
+\caption{Síntesis de sistemas homólogos y aporte al problema de investigación}
+\label{tab:homologos_picta}\\
+\hline
+\textbf{Referencia} & \textbf{Principio técnico} & \textbf{Aplicación en la propuesta} \\
+\hline
+\endfirsthead
+\hline
+\textbf{Referencia} & \textbf{Principio técnico} & \textbf{Aplicación en la propuesta} \\
+\hline
+\endhead
+\hline
+\endfoot
+\hline
+\endlastfoot
+
+Netflix \citep{katsenou2021bitrate} &
+Optimización por recurso y no por plantilla única &
+Generación bajo demanda según necesidad real de consumo; reducción de variantes persistentes no
+utilizadas. \\ \hline
+
+Argos \citep{parchami2021argos} &
+Especialización del procesamiento de video &
+Workers dedicados para tareas multimedia y escalado horizontal del plano de procesamiento. \\ \hline
+
+Cisco AIR \citep{cisco2020} &
+Predominio estructural del tráfico de video &
+Priorizar eficiencia de almacenamiento y pipeline audiovisual en la arquitectura propuesta. \\
+
+\end{longtable}
+
+Del análisis de los referentes estudiados se extraen tres conclusiones relevantes para la presente 
+investigación. Primero, existe evidencia industrial consolidada de que la generación uniforme y 
+permanente de variantes multimedia introduce ineficiencia estructural, independientemente de la 
+escala de la plataforma. Segundo, la especialización del procesamiento multimedia en componentes 
+dedicados —ya sea a nivel de hardware como en Argos, o de software como se propone en este 
+trabajo— es una estrategia validada para mejorar el rendimiento y la escalabilidad. Tercero, el 
+crecimiento sostenido del tráfico de video a nivel global confirma que la optimización del 
+almacenamiento y el procesamiento audiovisual es una necesidad técnica de primer orden, 
+directamente aplicable al contexto de Picta.
+
+\section{Caracterización del flujo actual en Picta}
+
+\subsection{Descripción del flujo vigente}
+
+El proceso actual de gestión multimedia en Picta responde a un patrón de preparación anticipada de
+variantes. De forma simplificada: se ingresa el recurso principal, se procesan sus variantes, estas
+se almacenan de manera persistente en múltiples calidades y, finalmente, se entregan al cliente desde
+los recursos ya materializados. Este modelo privilegia la disponibilidad inmediata de variantes
+preexistentes, pero produce un crecimiento continuo de la ocupación de almacenamiento.
+
+\subsection{Limitaciones técnicas identificadas}
+
+Del análisis del flujo vigente se identifican las siguientes limitaciones:
+
+\begin{itemize}
+  \item \textbf{Redundancia estructural:} coexistencia permanente de variantes con baja frecuencia
+  de acceso.
+  \item \textbf{Presión de capacidad:} incremento sostenido del almacenamiento consumido por
+  canal y publicación.
+  \item \textbf{Rigidez operacional:} mayor costo para introducir nuevas políticas de calidad o
+  retención.
+  \item \textbf{Escalabilidad condicionada:} el crecimiento del catálogo exige ampliación de
+  almacenamiento aun cuando el patrón de consumo sea desigual.
+\end{itemize}
+
+\subsection{Modelación del problema de almacenamiento}
+
+Sea \(R\) el conjunto de recursos publicados y \(V_r\) el conjunto de variantes por recurso
+\(r \in R\). En un esquema de persistencia total, el costo agregado puede expresarse como:
+
+\[
+  S_{\text{total}} = \sum_{r \in R}\sum_{v \in V_r} \mathrm{size}(v)
+\]
+
+Cuando muchas variantes presentan baja frecuencia de acceso, el término dominante del costo no está
+asociado al valor de uso sino a la retención permanente. La propuesta introduce una política temporal
+donde únicamente un subconjunto activo \(V_r^{\text{act}}\) permanece materializado:
+
+\[
+  S_{\text{activo}} = \sum_{r \in R}\sum_{v \in V_r^{\text{act}}} \mathrm{size}(v),
+  \quad V_r^{\text{act}} \subseteq V_r
+\]
+
+La diferencia \(S_{\text{total}} - S_{\text{activo}}\) representa el potencial de ahorro estructural,
+sujeto a la tasa de regeneración bajo demanda y a los objetivos de latencia.
+
+\subsection{Requisitos funcionales derivados del diagnóstico}
+
+Del problema identificado se derivan los siguientes requisitos para la solución: verificar la
+existencia de la variante solicitada, encolar su generación cuando no exista, procesar en segundo
+plano y registrar el estado, exponer dicho estado al cliente, entregar el recurso cuando esté
+disponible y aplicar la expiración controlada de las variantes temporales.
+
+\subsection{Riesgos técnicos a considerar}
+
+\begin{itemize}
+  \item \textbf{Sobrecarga por ráfagas:} múltiples solicitudes simultáneas de una misma variante.
+  \item \textbf{Duplicación de trabajo:} generación concurrente redundante en ausencia de
+  deduplicación lógica.
+  \item \textbf{Limpieza agresiva:} expiración prematura que incremente las regeneraciones.
+  \item \textbf{Observabilidad insuficiente:} dificultad para auditar tiempos de cola y
+  procesamiento.
+\end{itemize}
+
+Estos riesgos orientan las decisiones de diseño que se desarrollan en el capítulo siguiente.
+
+\section{Herramientas y Tecnologías}
+
+Las herramientas descritas a continuación constituyen el stack tecnológico empleado en el
+desarrollo del microservicio propuesto. La selección de cada una se fundamenta en sus
+características técnicas en relación con los requisitos identificados, y todas forman parte
+activa de la implementación realizada.
+
+\subsection{Go 1.24}
+
+Go es un lenguaje de programación compilado, de tipado estático y con recolección de basura,
+diseñado con énfasis en la simplicidad y la eficiencia en entornos concurrentes
+\citep{donovan2016go}. En el proyecto se utiliza la versión 1.24 para implementar tanto la
+API HTTP que recibe y gestiona las solicitudes de variantes, como los workers que consumen
+tareas de la cola y ejecutan el procesamiento multimedia en segundo plano.
+
+Su modelo de concurrencia basado en goroutines —unidades de ejecución ligeras gestionadas por
+el runtime del lenguaje— y canales permite coordinar múltiples tareas de entrada/salida y
+cómputo de forma simultánea sin recurrir a bloqueos explícitos \citep{go_concurrency}. 
+Adicionalmente, Go genera binarios autocontenidos que no requieren dependencias de runtime
+en el entorno de despliegue, lo que simplifica su operación en la infraestructura de
+contenedores utilizada en el proyecto \citep{donovan2016go}.
+
+\subsection{RabbitMQ % <- agrega version aquí
+}
+
+RabbitMQ es un intermediario de mensajes (\textit{message broker}) de código abierto que
+implementa el protocolo AMQP \citep{rabbitmq_tutorial}. En el proyecto se emplea para
+desacoplar la recepción de solicitudes de variantes de su procesamiento efectivo: cuando un
+cliente solicita una variante no disponible, la API publica una tarea en la cola de RabbitMQ
+y retorna inmediatamente, mientras los workers la procesan de forma asíncrona en segundo plano.
+
+Sus características de persistencia de mensajes ante reinicios, balanceo de carga entre
+múltiples consumidores, soporte nativo para reintentos y control de \textit{backpressure}
+garantizan la resiliencia del pipeline ante fallos transitorios y picos de concurrencia.
+
+\subsection{FFmpeg 6.1.1}
+
+FFmpeg es una biblioteca y conjunto de herramientas de código abierto para el procesamiento
+multimedia, reconocida como referencia en la industria para operaciones de decodificación,
+codificación, transcodificación, muxing y manipulación de flujos audiovisuales \citep{ffmpeg}.
+En el proyecto se utiliza la versión 6.1.1 como motor principal de procesamiento: los workers
+invocan FFmpeg para realizar operaciones de muxing bajo demanda, combinando los flujos de
+video y audio ya codificados en el contenedor solicitado sin necesidad de recodificación,
+lo que reduce significativamente el costo computacional respecto a una transcodificación
+completa \citep{videomaker_muxing}.
+
+\subsection{MinIO RELEASE.2025-09-07T16-13-09Z}
+
+MinIO es un sistema de almacenamiento de objetos de alto rendimiento, compatible con la API
+de Amazon S3 y diseñado para el manejo de datos no estructurados de gran volumen
+\citep{minio_erasure}. En el proyecto se emplea la versión RELEASE.2025-09-07T16-13-09Z,
+ejecutada sobre Go 1.24.6, para gestionar tanto los recursos multimedia originales como las
+variantes generadas bajo demanda. MinIO provee el direccionamiento de objetos por clave única
+que permite localizar y recuperar cualquier variante, así como el soporte para políticas de
+retención que habilita la expiración controlada de los recursos temporales. Investigaciones
+sobre el rendimiento de implementaciones S3 en entornos de alta demanda confirman su
+viabilidad para cargas de trabajo que requieren escalabilidad y disponibilidad
+\citep{gadban_analyzing_2021}.
+
+\subsection{PostgreSQL 16}
+
+PostgreSQL es un sistema de gestión de bases de datos relacionales de código abierto con
+amplio soporte para transacciones ACID y consultas complejas \citep{kleppmann2017data}. En
+el proyecto se utiliza la versión 16 para gestionar el estado transaccional del sistema:
+registra el estado de cada solicitud de procesamiento, los metadatos de los recursos
+almacenados en MinIO y las marcas temporales de último acceso necesarias para aplicar las
+políticas de expiración LRU. La separación entre datos binarios —gestionados por MinIO— y
+estado relacional —gestionado por PostgreSQL— mejora la consistencia y la trazabilidad del
+ciclo de vida de cada variante.
+
+\subsection{Cohesión del stack tecnológico}
+
+La combinación de las tecnologías descritas configura una arquitectura coherente con el
+problema identificado: Go orquesta y expone la API e implementa los workers; RabbitMQ
+desacopla temporalmente la recepción de solicitudes del procesamiento; FFmpeg materializa
+las variantes mediante muxing bajo demanda; MinIO conserva los objetos originales y
+derivados; y PostgreSQL gobierna el estado, los metadatos y las políticas de retención.
+Este ensamblaje responde de forma directa a los objetivos de eficiencia en almacenamiento
+y mantenibilidad operativa derivados del diagnóstico.
+
+\section{Selección de metodología de desarrollo}
+
+Se selecciona Scrum como marco de trabajo ágil para gestionar el desarrollo incremental de la
+solución \citep{schwaber2020scrum}. La decisión se justifica por la necesidad de
+validar hipótesis técnicas —latencias, concurrencia, políticas de expiración— en ciclos cortos y
+medibles, así como por la posibilidad de incorporar de forma continua observaciones derivadas de la
+tutoría y la validación experimental.
+
+\subsection{Aplicación práctica de Scrum}
+
+La implementación del marco se estructura mediante tres artefactos principales: el
+\textit{Product Backlog}, que contiene las historias y tareas técnicas priorizadas; el
+\textit{Sprint Backlog}, que define el alcance comprometido por iteración; y el
+\textit{Incremento}, que representa la funcionalidad operativa demostrable al cierre de cada sprint.
+
+Las ceremonias principales son la planificación del sprint, el seguimiento periódico del avance, la
+revisión del incremento y la retrospectiva para la mejora continua.
+
+\subsection{Métricas de seguimiento en sprint}
+
+Para sostener un control ingenieril del progreso se emplean indicadores cuantificables como el
+tiempo medio de procesamiento por solicitud, el tiempo de espera en cola, el porcentaje de
+solicitudes resueltas sin regeneración, la variación del espacio ocupado por derivados temporales
+y la tasa de fallos y reintentos por worker. Estas métricas permiten la inspección objetiva del
+impacto técnico de cada incremento.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.82\textwidth]{Images/scrum}
+  \caption{Marco de trabajo Scrum}
+  \label{fig:scrum}
+\end{figure}
+
+\section{Conclusiones Parciales}
+
+A partir del análisis desarrollado se establecen las siguientes conclusiones parciales:
+
+\begin{enumerate}
+  \item El enfoque de almacenamiento permanente de múltiples variantes introduce una redundancia
+  estructural que compromete la escalabilidad de Picta.
+  \item La arquitectura de microservicios, combinada con mensajería asíncrona y workers
+  especializados, constituye una base conceptual sólida para desacoplar la recepción de solicitudes
+  del procesamiento multimedia.
+  \item Los referentes Netflix, Argos y Cisco validan, desde distintos planos, la necesidad de
+  optimizar el pipeline audiovisual con criterios de eficiencia.
+  \item El análisis de las tecnologías candidatas —Go, RabbitMQ, FFmpeg, MinIO y PostgreSQL—
+  muestra coherencia técnica con los objetivos de reducción de huella de almacenamiento y
+  disponibilidad del contenido.
+  \item Scrum ofrece el marco metodológico apropiado para implementar y validar la propuesta
+  mediante iteraciones controladas y evidencia medible.
+\end{enumerate}
+
+Con ello queda establecido el sustento conceptual, tecnológico y metodológico necesario para el
+Capítulo~2, donde se presenta la propuesta de solución, su diseño detallado y la estrategia de
+validación.

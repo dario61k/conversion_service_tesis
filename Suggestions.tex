@@ -1,0 +1,36 @@
+\suggestions
+
+A partir de los resultados obtenidos y las limitaciones identificadas durante el
+desarrollo de la investigación, se formulan las siguientes sugerencias para trabajos
+futuros:
+
+\begin{enumerate}
+
+  \item \textbf{Integración del microservicio con la plataforma Picta en producción.}
+  La validación experimental se realizó con un servicio de autenticación auxiliar en
+  un entorno de desarrollo aislado. Se sugiere llevar a cabo la integración real del
+  microservicio con la API principal de Picta, incluyendo la verificación de permisos
+  sobre usuarios reales, la gestión de los manifests de recursos existentes en la
+  plataforma y la medición del impacto sobre el almacenamiento en condiciones de
+  tráfico real. Esta integración constituye el paso inmediato para trasladar los
+  resultados experimentales a un entorno de producción.
+
+  \item \textbf{Implementación de transcodificación adaptativa bajo demanda.}
+  El presente trabajo se limitó al muxing de flujos ya codificados, operación que
+  implica un costo computacional significativamente menor que la transcodificación.
+  Se sugiere extender el microservicio para soportar transcodificación adaptativa
+  bajo demanda, generando variantes de calidad a partir de una única fuente de alta
+  resolución. Esta funcionalidad requiere una infraestructura de procesamiento de
+  mayor capacidad y constituye la evolución natural más relevante de la solución,
+  permitiendo eliminar incluso la necesidad de mantener flujos separados por calidad
+  en el bucket de origen.
+
+  \item \textbf{Escalado horizontal automático de workers en producción.}
+  Durante la validación se emplearon 4 workers concurrentes de forma fija. Se sugiere
+  desplegar el plano de procesamiento en una infraestructura de orquestación de
+  contenedores —como Kubernetes o Docker Swarm— que permita escalar el número de
+  workers automáticamente en función de la profundidad de la cola de RabbitMQ. Esta
+  estrategia permitiría absorber picos de demanda sin sobredimensionar los recursos
+  en períodos de baja actividad, mejorando la eficiencia operativa del sistema.
+
+\end{enumerate}

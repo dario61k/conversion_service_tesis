@@ -1,0 +1,56 @@
+\conclusions
+
+La presente investigación abordó el problema del elevado consumo de almacenamiento
+generado por la gestión tradicional de contenidos multimedia en Picta, donde múltiples
+variantes de calidad de un mismo recurso se mantienen de forma permanente, aun cuando
+no todas son demandadas por los usuarios. A partir del análisis del estado actual de
+la plataforma, la revisión de referentes internacionales y el diseño e implementación
+de una solución basada en generación bajo demanda y persistencia temporal, se arribó
+a las siguientes conclusiones:
+
+\begin{enumerate}
+
+  \item La caracterización del flujo vigente en Picta evidenció que la estrategia de
+  persistencia total de variantes multimedia genera una redundancia estructural que
+  compromete la escalabilidad de la plataforma, manifestándose de forma tangible en
+  la necesidad de retirar contenido publicado para liberar espacio ante la saturación
+  progresiva de los servidores.
+
+  \item El análisis de referentes internacionales —optimización adaptativa de escaleras
+  de bitrates, especialización del procesamiento de video en Argos y las proyecciones
+  del tráfico de video del Cisco Annual Internet Report— confirmó que la ineficiencia
+  en el almacenamiento multimedia es un problema estructural de primer orden, y que
+  la generación contextualizada por recurso constituye una estrategia válida y
+  probada a escala industrial.
+
+  \item El microservicio diseñado cubre el ciclo de vida completo de una solicitud
+  de variante multimedia: verificación de acceso, deduplicación de trabajos, generación
+  asíncrona mediante muxing con FFmpeg, entrega por presigned URL y expiración
+  controlada mediante política LRU. La arquitectura basada en colas de mensajes con
+  RabbitMQ y workers especializados en Go demostró ser coherente con los requisitos
+  de disponibilidad, escalabilidad y eficiencia de almacenamiento identificados en
+  el diagnóstico.
+
+  \item La validación experimental con 50 usuarios concurrentes y tres recursos
+  multimedia de distinta complejidad produjo los siguientes resultados: latencias
+  de respuesta inicial inferiores a 42 ms, tasa de errores del 0\,\% en 150
+  solicitudes procesadas, reducción del almacenamiento materializado del 43\,\%
+  en escenarios de demanda parcial y del 67\,\% tras la aplicación de la política
+  LRU, superando en ambos casos el umbral mínimo del 40\,\% establecido como
+  requisito. Estos resultados validan la hipótesis planteada: la generación dinámica
+  bajo demanda y la persistencia temporal permiten reducir de forma sustancial la
+  redundancia en el almacenamiento sin comprometer la disponibilidad de los recursos
+  para los usuarios.
+
+  \item La solución fue validada en un entorno de desarrollo con un servicio de
+  autenticación auxiliar, sin integración directa a la plataforma Picta en producción.
+  Esta condición no invalida los resultados experimentales, pero delimita el alcance
+  de la validación al comportamiento técnico del microservicio de forma aislada.
+
+  \item La transcodificación adaptativa bajo demanda, identificada como evolución
+  natural de la solución, queda fuera del alcance de este trabajo debido a su elevada
+  exigencia computacional, que requiere una infraestructura de procesamiento
+  significativamente superior a la disponible en el entorno de desarrollo. Su
+  incorporación futura constituye la principal línea de trabajo pendiente.
+
+\end{enumerate}

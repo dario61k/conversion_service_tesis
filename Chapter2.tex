@@ -1,0 +1,750 @@
+% filepath: Chapter2.tex
+\chapter{Propuesta de Solución}
+
+Con una fundamentación teórica bien estructurada y una caracterización precisa de las deficiencias
+actuales de la plataforma Picta, este capítulo presenta el diseño de la propuesta de solución. Se
+definen formalmente los requisitos funcionales a través de historias de usuario, se establecen los
+requisitos no funcionales y se realiza una estimación de esfuerzo a partir de la cual se obtiene un
+plan de entrega. Finalmente, se describen los patrones arquitectónicos y de diseño que estructuran
+la solución.
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Propuesta de solución}
+% ─────────────────────────────────────────────────────────────────────────────
+
+Teniendo en cuenta la necesidad de reducir el consumo de almacenamiento sin comprometer la
+disponibilidad de los recursos multimedia, se propone el desarrollo de un microservicio que se
+integre al ecosistema actual de Picta. El microservicio tiene como objetivo gestionar la generación
+bajo demanda y la persistencia temporal de variantes de recursos multimedia, eliminando la necesidad
+de mantener de forma permanente todas las calidades de cada recurso publicado.
+
+Más formalmente, la integración del microservicio permitirá:
+
+\begin{itemize}
+  \item \textbf{Solicitar recursos multimedia en una calidad específica:} El sistema debe permitir
+  que un usuario autenticado solicite un recurso en la calidad deseada, verificando previamente su
+  existencia y los permisos de acceso correspondientes.
+
+  \item \textbf{Generar recursos bajo demanda mediante muxing:} Cuando la variante solicitada no
+  exista en el almacenamiento, el sistema debe encolar automáticamente su generación y procesarla de
+  forma asíncrona mediante muxing con FFmpeg, sin bloquear al cliente durante el proceso.
+
+  \item \textbf{Entregar recursos mediante URLs firmadas de acceso temporal:} Una vez generado el
+  recurso, el sistema debe entregar al cliente una URL firmada (\textit{presigned URL}) con tiempo de
+  vida limitado, garantizando el acceso seguro y controlado al contenido.
+
+  \item \textbf{Exponer el estado del procesamiento al cliente:} El sistema debe permitir al cliente
+  consultar el estado de la generación de forma no bloqueante mediante el patrón de sondeo
+  controlado (\textit{long-polling}), informando sobre el progreso hasta la finalización de la tarea.
+
+  \item \textbf{Eliminar automáticamente los recursos temporales no utilizados:} El sistema debe
+  gestionar la expiración y eliminación de variantes generadas que no hayan sido accedidas en un
+  plazo definido, aplicando una política de retención LRU (\textit{Least Recently Used}) mediante
+  procesos de limpieza programados.
+\end{itemize}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Usuarios del sistema}
+% ─────────────────────────────────────────────────────────────────────────────
+
+El microservicio está concebido para operar en el contexto de la plataforma Picta, sirviendo a
+dos tipos de actores principales.
+
+El \textbf{usuario consumidor de contenido} es cualquier usuario autenticado de Picta con acceso a
+un recurso multimedia. Este actor interactúa con el microservicio al solicitar un recurso en una
+calidad específica, recibir el estado de generación si la variante no existe aún, y acceder al
+contenido a través de la URL firmada una vez que la generación finaliza.
+
+El \textbf{microservicio en sí mismo} actúa como actor interno en las historias de usuario
+relacionadas con el procesamiento asíncrono y la limpieza automática, ejecutando tareas de
+generación, almacenamiento y expiración sin intervención directa del usuario.
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Flujo de estados de una solicitud}
+% ─────────────────────────────────────────────────────────────────────────────
+
+Una solicitud de variante multimedia puede transitar por los siguientes estados a lo largo de su
+ciclo de vida dentro del microservicio:
+
+\begin{itemize}
+  \item \textbf{Disponible:} la variante solicitada ya existe en MinIO; se genera una presigned URL
+  y se entrega inmediatamente al cliente.
+  \item \textbf{En cola:} la variante no existe y se ha creado un job en RabbitMQ para su
+  generación; el cliente recibe el \texttt{job\_id} correspondiente.
+  \item \textbf{Procesando:} un worker ha tomado el job y está ejecutando el muxing del recurso.
+  \item \textbf{Completado:} el recurso ha sido generado y almacenado en MinIO; se entrega la
+  presigned URL al cliente.
+  \item \textbf{Fallido:} ocurrió un error durante el procesamiento; el job se registra como
+  fallido y puede ser reintentado.
+  \item \textbf{Expirado:} el recurso generado no fue accedido dentro del plazo de retención y fue
+  eliminado por el proceso de limpieza automática.
+\end{itemize}
+
+% IMAGEN NECESARIA ─────────────────────────────────────────────────────────────
+% Descripción para el autor:
+% Diagrama de flujo de estados de una solicitud de variante. Debe mostrar los
+% nodos: Solicitud recibida → [¿Existe en MinIO?] → Sí: Disponible → Presigned URL
+% → No: [¿Job activo en RabbitMQ?] → Sí: En cola (devuelve job_id existente)
+%                                   → No: En cola (crea nuevo job)
+%                                         → Procesando → Completado → Presigned URL
+%                                                      → Fallido
+% Desde Completado: tras TTL sin acceso → Expirado
+% ────────────────────────────────────────────────────────────────────────────
+%\begin{figure}[htbp]
+%  \centering
+%  % \includegraphics[width=0.95\textwidth]{Images/flujo_estados}
+%  \fbox{\parbox{0.90\textwidth}{\centering\vspace{2cm}
+%    [Diagrama de flujo de estados de una solicitud de variante multimedia]
+%  \vspace{2cm}}}
+%  \caption{Flujo de posibles estados de una solicitud de variante}
+%  \label{fig:flujo_estados}
+%\end{figure}
+
+A continuación, se muestra el flujo completo del proceso de generación y entrega de un recurso
+multimedia, incluyendo la interacción entre los componentes del microservicio:
+
+% IMAGEN NECESARIA ─────────────────────────────────────────────────────────────
+% Diagrama de secuencia o flujo del proceso completo. Actores/componentes:
+% Cliente → API → PostgreSQL → MinIO → RabbitMQ → Worker → MinIO → Cliente
+% Pasos:
+% 1. Cliente solicita recurso (id, calidad)
+% 2. API verifica acceso (consulta Picta/PostgreSQL) → 401 si no autorizado
+% 3. API verifica existencia del recurso en PostgreSQL → 404 si no existe
+% 4. API verifica si variante existe en MinIO
+%    → Si existe: genera presigned URL → devuelve al cliente
+%    → Si no existe:
+%       5. API verifica si hay job activo en RabbitMQ
+%          → Si existe: devuelve job_id al cliente
+%          → Si no: crea nuevo job en RabbitMQ → devuelve job_id
+%       6. Worker procesa muxing con FFmpeg
+%       7. Worker sube resultado a MinIO
+%       8. Worker actualiza estado del job a "completado"
+%       9. Cliente consulta estado (long-polling) → recibe presigned URL
+% 10. Cron job periódico: elimina variantes con TTL expirado (LRU)
+% ────────────────────────────────────────────────────────────────────────────
+\begin{figure}[htbp]
+  \centering
+  % \includegraphics[width=0.95\textwidth]{Images/flujo_proceso}
+  %\fbox{\parbox{0.90\textwidth}{\centering\vspace{2cm}
+    %[Diagrama de flujo del proceso completo de solicitud, generación y entrega]
+  %\vspace{2cm}}}
+  \includegraphics[width=0.82\textwidth]{Images/flujo_spanish}
+  \caption{Flujo del proceso de generación y entrega de recursos multimedia}
+  \label{fig:flujo_proceso}
+\end{figure}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Historias de Usuario}
+% ─────────────────────────────────────────────────────────────────────────────
+
+De acuerdo con \citep{noauthor_user_2023}, las historias de usuario son uno de los principales
+artefactos de desarrollo para los equipos Scrum. Una historia de usuario es una definición de alto
+nivel de un requisito que contiene la información justa para que los desarrolladores puedan estimar
+razonablemente el esfuerzo necesario para implementarlo.
+
+Como parte de la metodología Scrum se elaboraron las siguientes historias de usuario, derivadas
+directamente de los requisitos funcionales identificados en el diagnóstico del Capítulo~1.
+
+% ── Macro reutilizable para encabezado de HU ─────────────────────────────────
+\newcommand{\huhead}[4]{%
+  \multicolumn{2}{|l|}{\colorentry{\textbf{Historia de Usuario}}} \\
+  \hline
+  \textbf{Número:} #1 \quad \textbf{Estimación:} #2 & \textbf{Sprint:} #3 \\
+  \hline
+  \multicolumn{2}{|p{13.5cm}|}{\textbf{Nombre:} #4} \\
+  \hline
+}
+
+% ── HU-01 ────────────────────────────────────────────────────────────────────
+\begin{longtable}[c]{|p{3.5cm}|p{10cm}|}
+\caption{HU-01 Solicitud y verificación inicial de recursos multimedia}
+\label{tb:hu01}\\
+\hline
+\huhead{HU-01}{16 h}{1}{Solicitud y verificación inicial de recursos multimedia}
+\textbf{Prioridad de Negocio:} Alta & \textbf{Asignado a:} Darío Roque \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Descripción:}} \\
+\hline
+\multicolumn{2}{|p{13.5cm}|}{Como usuario de Picta, quiero solicitar un recurso multimedia en una
+calidad específica y recibir el contenido de forma inmediata si ya está disponible, para acceder al
+material sin demoras innecesarias.} \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Criterio de Aceptación:}} \\
+\hline
+\multicolumn{2}{|p{13.5cm}|}{\textbf{Given (Dado que):} El usuario está autenticado en la plataforma
+Picta y realiza una solicitud de un recurso multimedia indicando su identificador y la calidad
+deseada.} \\
+\hline
+\multicolumn{2}{|p{13.5cm}|}{\textbf{When (Cuando):} La API recibe la solicitud con el
+\texttt{id} del recurso y la calidad solicitada.} \\
+\hline
+\multicolumn{2}{|p{13.5cm}|}{\textbf{Then (Entonces):} La API verifica los permisos de acceso del
+usuario consultando la plataforma Picta; valida la existencia del recurso y la calidad en
+PostgreSQL; y si la variante ya existe en MinIO, genera una presigned URL válida y la devuelve al
+cliente de forma inmediata.} \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Validaciones:}} \\
+\hline
+\multicolumn{2}{|p{13.5cm}|}{\textbf{Backend:} Si el usuario no tiene acceso al recurso, la API
+devuelve \texttt{401 Unauthorized}. Si el recurso o la calidad no existen en PostgreSQL, devuelve
+\texttt{404 Not Found}. Si la variante existe en MinIO, se genera una presigned URL con tiempo de
+vida de 48 horas. El endpoint debe ser idempotente: múltiples solicitudes del mismo recurso
+disponible devuelven siempre una URL válida.} \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Observaciones:}} \\
+\hline
+\multicolumn{2}{|p{13.5cm}|}{Esta HU constituye el punto de entrada del flujo completo. Implementa
+la retroinspección de permisos sobre la API de Picta y la consulta dual a PostgreSQL (metadatos) y
+MinIO (existencia del objeto). Si la variante no existe, el flujo continúa en HU-02.} \\
+\hline
+\end{longtable}
+
+% ── HU-02 ────────────────────────────────────────────────────────────────────
+\begin{longtable}[c]{|p{3.5cm}|p{10cm}|}
+\caption{HU-02 Gestión de jobs para recursos inexistentes}
+\label{tb:hu02}\\
+\hline
+\huhead{HU-02}{14 h}{1}{Gestión de jobs para recursos inexistentes}
+\textbf{Prioridad de Negocio:} Alta & \textbf{Asignado a:} Darío Roque \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Descripción:}} \\
+\hline
+\multicolumn{2}{|p{13.5cm}|}{Como microservicio, quiero que se genere un job automáticamente
+cuando el recurso solicitado no existe en MinIO, para iniciar su generación sin duplicar trabajos
+activos ya existentes.} \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Criterio de Aceptación:}} \\
+\hline
+\multicolumn{2}{|p{13.5cm}|}{\textbf{Given (Dado que):} La API ha verificado que la variante
+solicitada no existe en MinIO (resultado del flujo de HU-01).} \\
+\hline
+\multicolumn{2}{|p{13.5cm}|}{\textbf{When (Cuando):} La API comprueba el estado de la cola
+RabbitMQ para la combinación \texttt{(id, calidad)} solicitada.} \\
+\hline
+\multicolumn{2}{|p{13.5cm}|}{\textbf{Then (Entonces):} Si ya existe un job activo para esa
+combinación, la API devuelve al cliente el \texttt{job\_id} existente sin crear uno nuevo. Si no
+existe, la API crea un nuevo job en RabbitMQ con la calidad solicitada, lo registra en PostgreSQL y
+devuelve su \texttt{job\_id} al cliente.} \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Validaciones:}} \\
+\hline
+\multicolumn{2}{|p{13.5cm}|}{\textbf{Backend:} La detección de jobs activos debe realizarse de
+forma atómica para evitar condiciones de carrera en solicitudes concurrentes del mismo recurso. El
+\texttt{job\_id} devuelto debe ser estable: múltiples solicitudes del mismo recurso inexistente
+deben recibir el mismo \texttt{job\_id} mientras el job esté activo.} \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Observaciones:}} \\
+\hline
+\multicolumn{2}{|p{13.5cm}|}{Esta HU implementa el mecanismo de deduplicación de trabajos,
+identificado como riesgo técnico en el Capítulo~1. Evita la generación concurrente redundante de
+la misma variante ante múltiples solicitudes simultáneas.} \\
+\hline
+\end{longtable}
+
+% ── HU-03 ────────────────────────────────────────────────────────────────────
+\begin{longtable}[c]{|p{3.5cm}|p{10cm}|}
+\caption{HU-03 Generación de recursos mediante muxing}
+\label{tb:hu03}\\
+\hline
+\huhead{HU-03}{20 h}{2}{Generación de recursos mediante muxing}
+\textbf{Prioridad de Negocio:} Alta & \textbf{Asignado a:} Darío Roque \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Descripción:}} \\
+\hline
+\multicolumn{2}{|p{13.5cm}|}{Como microservicio, quiero que los workers generen el recurso
+solicitado mediante muxing y lo almacenen en MinIO, para que los usuarios puedan acceder a él
+una vez finalizado el procesamiento.} \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Criterio de Aceptación:}} \\
+\hline
+\multicolumn{2}{|p{13.5cm}|}{\textbf{Given (Dado que):} Existe un job activo en RabbitMQ con el
+\texttt{manifest} del recurso y la calidad solicitada.} \\
+\hline
+\multicolumn{2}{|p{13.5cm}|}{\textbf{When (Cuando):} Un worker disponible consume el job de la
+cola.} \\
+\hline
+\multicolumn{2}{|p{13.5cm}|}{\textbf{Then (Entonces):} El worker localiza los flujos de video y
+audio correspondientes a la calidad indicada en el bucket \texttt{videos} de MinIO, ejecuta el
+proceso de muxing mediante FFmpeg combinando ambos flujos sin recodificación, sube el archivo
+resultante al bucket \texttt{descargas} de MinIO y actualiza el estado del job a
+\texttt{completado} en PostgreSQL.} \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Validaciones:}} \\
+\hline
+\multicolumn{2}{|p{13.5cm}|}{\textbf{Backend:} Si no se encuentran los flujos de video o audio
+para la calidad solicitada, el job debe marcarse como \texttt{fallido} con el error correspondiente.
+El worker debe liberar los archivos temporales utilizados durante el muxing una vez finalizado el
+proceso, exitoso o no. El job debe actualizarse a \texttt{completado} únicamente tras confirmar la
+subida exitosa a MinIO.} \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Observaciones:}} \\
+\hline
+\multicolumn{2}{|p{13.5cm}|}{Esta HU implementa el núcleo del procesamiento del microservicio. El
+muxing se realiza con la bandera \texttt{-c copy} de FFmpeg, que copia los flujos sin recodificación,
+reduciendo significativamente el costo computacional respecto a la transcodificación completa. Los
+archivos de trabajo se gestionan en el directorio temporal del sistema operativo.} \\
+\hline
+\end{longtable}
+
+% ── HU-04 ────────────────────────────────────────────────────────────────────
+\begin{longtable}[c]{|p{3.5cm}|p{10cm}|}
+\caption{HU-04 Entrega de recursos generados mediante presigned URL}
+\label{tb:hu04}\\
+\hline
+\huhead{HU-04}{12 h}{2}{Entrega de recursos generados mediante presigned URL}
+\textbf{Prioridad de Negocio:} Alta & \textbf{Asignado a:} Darío Roque \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Descripción:}} \\
+\hline
+\multicolumn{2}{|p{13.5cm}|}{Como usuario de Picta, quiero poder consultar el estado de
+procesamiento de mi solicitud y recibir la URL de acceso al recurso cuando esté listo, sin necesidad
+de mantener la conexión abierta durante toda la generación.} \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Criterio de Aceptación:}} \\
+\hline
+\multicolumn{2}{|p{13.5cm}|}{\textbf{Given (Dado que):} El cliente dispone de un \texttt{job\_id}
+obtenido en HU-02 y el job se encuentra en estado \texttt{en cola} o \texttt{procesando}.} \\
+\hline
+\multicolumn{2}{|p{13.5cm}|}{\textbf{When (Cuando):} El cliente consulta periódicamente el
+endpoint de estado del job mediante long-polling.} \\
+\hline
+\multicolumn{2}{|p{13.5cm}|}{\textbf{Then (Entonces):} La API devuelve el estado actualizado del
+job en cada consulta. Una vez que el job alcanza el estado \texttt{completado}, la API genera una
+presigned URL con tiempo de vida de 48 horas y la devuelve al cliente como respuesta final.} \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Validaciones:}} \\
+\hline
+\multicolumn{2}{|p{13.5cm}|}{\textbf{Backend:} El endpoint de estado debe verificar el ownership
+del job: solo el usuario que originó la solicitud puede consultar su estado. La presigned URL debe
+generarse únicamente cuando el objeto esté confirmado en MinIO. Si el job está en estado
+\texttt{fallido}, la respuesta debe incluir el mensaje de error registrado por el worker.} \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Observaciones:}} \\
+\hline
+\multicolumn{2}{|p{13.5cm}|}{El acceso al recurso se realiza exclusivamente a través de la
+presigned URL temporal, sin exponer la ubicación interna del almacenamiento MinIO. Esto garantiza
+control de acceso y permite que las URLs expiren automáticamente sin intervención adicional del
+sistema.} \\
+\hline
+\end{longtable}
+
+% ── HU-05 ────────────────────────────────────────────────────────────────────
+\begin{longtable}[c]{|p{3.5cm}|p{10cm}|}
+\caption{HU-05 Limpieza automática de recursos temporales mediante política LRU}
+\label{tb:hu05}\\
+\hline
+\huhead{HU-05}{14 h}{3}{Limpieza automática de recursos temporales mediante política LRU}
+\textbf{Prioridad de Negocio:} Alta & \textbf{Asignado a:} Darío Roque \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Descripción:}} \\
+\hline
+\multicolumn{2}{|p{13.5cm}|}{Como microservicio, quiero que los recursos generados que no hayan
+sido accedidos en un plazo de 72 horas se eliminen automáticamente, para mantener un uso eficiente
+del almacenamiento sin intervención manual.} \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Criterio de Aceptación:}} \\
+\hline
+\multicolumn{2}{|p{13.5cm}|}{\textbf{Given (Dado que):} El microservicio tiene recursos generados
+almacenados en el bucket \texttt{descargas} de MinIO con su marca de último acceso registrada en
+PostgreSQL.} \\
+\hline
+\multicolumn{2}{|p{13.5cm}|}{\textbf{When (Cuando):} El cron job de limpieza se ejecuta de forma
+periódica.} \\
+\hline
+\multicolumn{2}{|p{13.5cm}|}{\textbf{Then (Entonces):} El proceso revisa en PostgreSQL las marcas
+de último acceso de cada variante generada; elimina de MinIO aquellos objetos cuya última solicitud
+supera las 72 horas; y actualiza el estado del registro correspondiente a \texttt{expirado} en
+PostgreSQL.} \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Validaciones:}} \\
+\hline
+\multicolumn{2}{|p{13.5cm}|}{\textbf{Backend:} El cron job no debe eliminar recursos cuyo job
+asociado esté en estado \texttt{procesando} o \texttt{en cola}. Debe registrar en logs cada
+operación de eliminación con el identificador del objeto y la marca de tiempo. La política de
+retención de 72 horas debe ser configurable mediante variable de entorno sin requerir redespliegue.} \\
+\hline
+\multicolumn{2}{|l|}{\textbf{Observaciones:}} \\
+\hline
+\multicolumn{2}{|p{13.5cm}|}{Esta HU implementa la persistencia temporal como estrategia de
+optimización descrita en el Capítulo~1. La política LRU garantiza que el espacio liberado
+corresponda a los recursos con menor probabilidad de reutilización inmediata, maximizando el ahorro
+de almacenamiento efectivo.} \\
+\hline
+\end{longtable}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Requisitos No Funcionales}
+% ─────────────────────────────────────────────────────────────────────────────
+
+Los requisitos no funcionales determinan el rendimiento de un sistema más allá de sus funciones
+básicas. Si bien los requisitos funcionales especifican \textit{qué} debe hacer el sistema, los no
+funcionales definen \textit{qué tan bien} debe funcionar, cubriendo aspectos críticos como
+disponibilidad, eficiencia y escalabilidad \citep{jain_que_2025,iso25010_2011}.
+
+Dado que el microservicio opera sobre una infraestructura con recursos limitados y debe integrarse
+sin impacto sobre la plataforma Picta en producción, estos requisitos son determinantes para
+garantizar la robustez y la viabilidad de la solución.
+
+\subsection{Disponibilidad}
+
+El microservicio debe poder resolver solicitudes de recursos aun bajo carga variable, sin que
+la generación asíncrona de variantes comprometa la respuesta al cliente.
+
+\begin{longtable}[c]{|p{1.8cm}|p{3cm}|p{8cm}|}
+\caption{Requisitos de Disponibilidad}
+\label{tb:rnf_disponibilidad}\\
+\hline
+\multicolumn{3}{|l|}{\colorentry{\textbf{Disponibilidad}}} \\
+\hline
+\textbf{ID} & \textbf{Requisito} & \textbf{Descripción} \\
+\hline
+\endfirsthead
+\caption[]{Continuación de la página anterior} \\
+\hline
+\textbf{ID} & \textbf{Requisito} & \textbf{Descripción} \\
+\hline
+\endhead
+\multicolumn{3}{r}{{Continúa en la próxima página}} \\
+\endfoot
+\hline
+\endlastfoot
+
+RnF-D1 & Respuesta inmediata ante recursos disponibles &
+Cuando la variante solicitada ya existe en MinIO, el sistema debe devolver la presigned URL en
+un tiempo no superior a 1 segundo bajo condiciones normales de red. \\ \hline
+
+RnF-D2 & Continuidad ante fallos de workers &
+La falla de un worker individual no debe interrumpir la capacidad del sistema para procesar
+nuevas solicitudes; el job debe permanecer en la cola para ser retomado por otro worker
+disponible. \\ \hline
+
+\end{longtable}
+
+\subsection{Escalabilidad}
+
+El microservicio debe soportar el crecimiento del catálogo de Picta y el incremento de solicitudes
+concurrentes mediante escalado horizontal del plano de procesamiento.
+
+\begin{longtable}[c]{|p{1.8cm}|p{3cm}|p{8cm}|}
+\caption{Requisitos de Escalabilidad}
+\label{tb:rnf_escalabilidad}\\
+\hline
+\multicolumn{3}{|l|}{\colorentry{\textbf{Escalabilidad}}} \\
+\hline
+\textbf{ID} & \textbf{Requisito} & \textbf{Descripción} \\
+\hline
+\endfirsthead
+\caption[]{Continuación de la página anterior} \\
+\hline
+\textbf{ID} & \textbf{Requisito} & \textbf{Descripción} \\
+\hline
+\endhead
+\multicolumn{3}{r}{{Continúa en la próxima página}} \\
+\endfoot
+\hline
+\endlastfoot
+
+RnF-E1 & Escalado horizontal de workers &
+El sistema debe permitir incrementar la cantidad de workers de procesamiento de forma
+independiente al resto de los componentes, sin modificaciones en la lógica de la API ni en
+la configuración de RabbitMQ. \\ \hline
+
+RnF-E2 & Capacidad de procesamiento concurrente &
+El sistema debe soportar múltiples solicitudes simultáneas de generación sin degradación
+perceptible, distribuyendo la carga entre los workers disponibles a través de la cola de mensajes. \\ \hline
+
+\end{longtable}
+
+\subsection{Eficiencia de almacenamiento}
+
+La optimización del almacenamiento es el objetivo central del microservicio; los requisitos en esta
+categoría son los de mayor prioridad.
+
+\begin{longtable}[c]{|p{1.8cm}|p{3cm}|p{8cm}|}
+\caption{Requisitos de Eficiencia de Almacenamiento}
+\label{tb:rnf_eficiencia}\\
+\hline
+\multicolumn{3}{|l|}{\colorentry{\textbf{Eficiencia de Almacenamiento}}} \\
+\hline
+\textbf{ID} & \textbf{Requisito} & \textbf{Descripción} \\
+\hline
+\endfirsthead
+\caption[]{Continuación de la página anterior} \\
+\hline
+\textbf{ID} & \textbf{Requisito} & \textbf{Descripción} \\
+\hline
+\endhead
+\multicolumn{3}{r}{{Continúa en la próxima página}} \\
+\endfoot
+\hline
+\endlastfoot
+
+RnF-A1 & Reducción de almacenamiento redundante &
+La generación bajo demanda debe lograr una reducción de almacenamiento de al menos el 40\,\%
+respecto al esquema de persistencia total de variantes, medida sobre un conjunto representativo
+de recursos del catálogo. \\ \hline
+
+RnF-A2 & Expiración automática configurable &
+El tiempo de retención de los recursos generados debe ser configurable mediante variable de
+entorno, con un valor por defecto de 72 horas, sin requerir redespliegue del servicio. \\ \hline
+
+\end{longtable}
+
+\subsection{Restricciones de Diseño e Implementación}
+
+El microservicio se desarrolla como un componente nuevo integrado al ecosistema de Picta. Las
+decisiones tecnológicas están condicionadas por la infraestructura existente y los objetivos de
+mantenibilidad.
+
+\begin{longtable}[c]{|p{3cm}|p{10.3cm}|}
+\caption{Restricciones de Diseño e Implementación}
+\label{tb:restricciones}\\
+\hline
+\multicolumn{2}{|l|}{\colorentry{\textbf{Restricciones de Diseño e Implementación}}} \\
+\hline
+\textbf{Categoría} & \textbf{Especificación} \\
+\hline
+\endfirsthead
+\caption[]{Continuación de la página anterior} \\
+\hline
+\textbf{Categoría} & \textbf{Especificación} \\
+\hline
+\endhead
+\multicolumn{2}{r}{{Continúa en la próxima página}} \\
+\endfoot
+\hline
+\endlastfoot
+
+Lenguaje & El microservicio se implementa en Go, manteniendo coherencia con los objetivos
+de concurrencia y eficiencia identificados en el análisis tecnológico. \\ \hline
+
+Almacenamiento & La gestión de objetos multimedia se realiza exclusivamente mediante MinIO,
+compatible con la API de Amazon S3. \\ \hline
+
+Base de datos & PostgreSQL como gestor de base de datos relacional para metadatos, estado de
+jobs y marcas de acceso. \\ \hline
+
+Mensajería & RabbitMQ como middleware de colas para el desacoplamiento entre la API y los
+workers de procesamiento. \\ \hline
+
+Procesamiento multimedia & FFmpeg como motor de muxing, ejecutado mediante llamadas al
+sistema desde los workers Go. \\ \hline
+
+Integración & El microservicio debe integrarse sin modificar la lógica existente de la API
+principal de Picta; la autenticación y la verificación de permisos se delegan a la plataforma
+existente. \\ \hline
+
+Mantenimiento & El sistema debe registrar logs estructurados de cada operación de generación,
+entrega y limpieza, para facilitar la auditoría y el diagnóstico en producción. \\ \hline
+
+\end{longtable}
+
+\section{Estimación de esfuerzo y plan de iteraciones}
+
+\citep{sommerville2016software} señala que la estimación del esfuerzo es uno de los aspectos
+cruciales del desarrollo de software para cumplir plazos y mantener la calidad. Las estimaciones
+presentadas a continuación se obtienen a partir de las historias de usuario definidas y sirven de
+base para el plan de iteraciones.
+\begin{longtable}[c]{|>{\centering\arraybackslash}p{1.5cm}|>{\centering\arraybackslash}p{1cm}|p{8cm}|>{\centering\arraybackslash}p{2.5cm}|}
+\caption{Estimación de esfuerzo por historia de usuario}
+\label{tb:esfuerzo}\\
+\hline
+\textbf{Sprint} & \textbf{No.} & \textbf{Historia de Usuario} & \textbf{Estimación (horas)} \\
+\hline
+\endfirsthead
+\caption[]{Continuación de la página anterior} \\
+\hline
+\textbf{Sprint} & \textbf{No.} & \textbf{Historia de Usuario} & \textbf{Estimación (horas)} \\
+\hline
+\endhead
+\multicolumn{4}{r}{{Continúa en la próxima página}} \\
+\endfoot
+\hline
+\endlastfoot
+\multirow{2}{*}{\textbf{1}} & 1 & Solicitud y verificación inicial de recursos multimedia & 16 \\ \cline{2-4}
+                             & 2 & Gestión de jobs para recursos inexistentes             & 14 \\ \hline
+\multirow{2}{*}{\textbf{2}} & 3 & Generación de recursos mediante muxing                 & 20 \\ \cline{2-4}
+                             & 4 & Entrega de recursos generados mediante presigned URL   & 12 \\ \hline
+\textbf{3}                  & 5 & Limpieza automática de recursos temporales (LRU)       & 14 \\ \hline
+\multicolumn{3}{|r|}{\textbf{Total}} & \textbf{76} \\ \hline
+\end{longtable}
+\begin{longtable}[c]{|>{\centering\arraybackslash}p{1.5cm}|>{\centering\arraybackslash}p{1cm}|p{8cm}|>{\centering\arraybackslash}p{2.5cm}|}
+\caption{Plan de duración de las iteraciones}
+\label{tb:duracion}\\
+\hline
+\textbf{Sprint} & \textbf{No.} & \textbf{Historia de Usuario} & \textbf{Duración (semanas)} \\
+\hline
+\endfirsthead
+\caption[]{Continuación de la página anterior} \\
+\hline
+\textbf{Sprint} & \textbf{No.} & \textbf{Historia de Usuario} & \textbf{Duración (semanas)} \\
+\hline
+\endhead
+\multicolumn{4}{r}{{Continúa en la próxima página}} \\
+\endfoot
+\hline
+\endlastfoot
+\multirow{2}{*}{\textbf{1}} & 1 & Solicitud y verificación inicial & \multirow{2}{*}{3.0} \\ \cline{2-3}
+                             & 2 & Gestión de jobs                  & \\ \hline
+\multirow{2}{*}{\textbf{2}} & 3 & Generación mediante muxing        & \multirow{2}{*}{3.0} \\ \cline{2-3}
+                             & 4 & Entrega mediante presigned URL    & \\ \hline
+\textbf{3}                  & 5 & Limpieza automática (LRU)         & 2.0 \\ \hline
+\multicolumn{3}{|r|}{\textbf{Total}} & \textbf{8.0} \\ \hline
+\end{longtable}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Plan de Entrega}
+% ─────────────────────────────────────────────────────────────────────────────
+
+Los planes de entrega constituyen documentos que ofrecen al cliente una estimación del tiempo
+necesario para implementar las funcionalidades comprometidas \citep{schwaber2020scrum}.
+A continuación se presenta el plan elaborado para el proyecto.
+
+\begin{longtable}[c]{|>{\centering\arraybackslash}p{1cm}|p{2.8cm}|p{2cm}|p{6.5cm}|}
+\caption{Plan de entrega del proyecto}
+\label{tb:plan_entrega}\\
+\hline
+\textbf{Sprint} & \textbf{Período} & \textbf{HUs} & \textbf{Entregable} \\
+\hline
+\endfirsthead
+\caption[]{Continuación de la página anterior} \\
+\hline
+\textbf{Sprint} & \textbf{Período} & \textbf{HUs} & \textbf{Entregable} \\
+\hline
+\endhead
+\multicolumn{4}{r}{{Continúa en la próxima página}} \\
+\endfoot
+\hline
+\endlastfoot
+
+\textbf{1} & Dic 2025 -- Feb 2026 & HU-01, HU-02 &
+API funcional con verificación de permisos, validación de recursos en PostgreSQL y MinIO,
+y gestión de jobs en RabbitMQ con deduplicación de solicitudes. \\ \hline
+
+\textbf{2} & Feb -- Abr 2026 & HU-03, HU-04 &
+Workers de procesamiento con muxing FFmpeg, almacenamiento en MinIO, actualización de estado de
+jobs y entrega de presigned URLs mediante long-polling. \\ \hline
+
+\textbf{3} & Abr -- May 2026 & HU-05 &
+Proceso de limpieza automática (cron job) con política LRU configurable, logs estructurados y
+validación experimental de ahorro de almacenamiento. \\ \hline
+
+\textbf{Total} & \textbf{Dic 2025 -- May 2026} & \textbf{5 HUs} &
+\textbf{Microservicio de generación bajo demanda y persistencia temporal integrado a Picta,
+con validación experimental de reducción de almacenamiento.} \\ \hline
+
+\end{longtable}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Diseño de la arquitectura de almacenamiento}
+% ─────────────────────────────────────────────────────────────────────────────
+
+Los recursos generados se organizan en MinIO siguiendo una jerarquía basada en el identificador
+(\textit{manifest}) del recurso original y sus variantes por calidad. Esta estructura facilita la
+localización, actualización y eliminación de archivos, y permite aplicar políticas de expiración
+de forma granular. La organización de buckets es la siguiente:
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{videos:} almacena las variantes de video y audio separadas por calidad, organizadas como:
+
+  \texttt{<manifest>/<calidad>/video\_<calidad>.mp4}
+
+  \texttt{<manifest>/<calidad>/audio\_<calidad>.m4a}
+
+  Las calidades disponibles son:
+  \texttt{low}, \texttt{medium}, \texttt{high} y \texttt{pro}.
+
+  \item \textbf{descargas:} almacena los archivos generados mediante muxing bajo demanda, con la estructura:
+
+  \texttt{<manifest>/<calidad>.mp4}
+
+  Estos son los objetos sujetos a la política de expiración LRU.
+
+  \item \textbf{subtitulos:} almacena los archivos de subtítulos por idioma, con la estructura:
+
+  \texttt{<manifest>/<idioma>.vtt}.
+\end{itemize}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Patrones Arquitectónicos}
+% ─────────────────────────────────────────────────────────────────────────────
+
+Los patrones arquitectónicos constituyen soluciones de alto nivel reutilizables para problemas
+recurrentes en el diseño de sistemas de software \citep{newman2021microservices}. Para el presente
+microservicio se adoptaron dos patrones que en conjunto abordan los problemas identificados en el
+Capítulo~1: el crecimiento ilimitado del almacenamiento y el acoplamiento entre solicitud y
+procesamiento.
+
+\subsection{Arquitectura orientada a microservicios}
+
+El microservicio se diseña como una unidad funcional independiente, desplegable de forma autónoma
+y con responsabilidades claramente delimitadas: verificación de acceso, gestión de jobs, orquestación
+del procesamiento y entrega de recursos. Esta separación permite que el componente escale de forma
+independiente al resto de la plataforma Picta, y que una falla en el microservicio no comprometa
+la disponibilidad general del sistema \citep{newman2021microservices}.
+
+\subsection{Patrón de cola de tareas con workers (\textit{Queue-Based Load Leveling})}
+
+El desacoplamiento entre la recepción de solicitudes y la ejecución del muxing se implementa
+mediante el patrón de cola de tareas \citep{newman2021microservices}. Cuando una variante no existe, la
+API no ejecuta el procesamiento de forma síncrona, sino que deposita un job en RabbitMQ y devuelve
+el control al cliente de inmediato. Los workers consumen los jobs de forma asíncrona y paralela,
+permitiendo absorber ráfagas de solicitudes sin saturar el servidor de API y distribuir la carga
+computacional de forma controlada.
+
+Este patrón resuelve directamente dos riesgos técnicos identificados en el Capítulo~1: la
+sobrecarga por ráfagas de solicitudes simultáneas y la duplicación de trabajo, que se mitiga
+mediante la deduplicación de jobs activos implementada en HU-02.
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Patrones de Diseño}
+% ─────────────────────────────────────────────────────────────────────────────
+
+Los patrones de diseño son soluciones recurrentes a problemas comunes a nivel de componente,
+clasificados según la taxonomía de Gamma \citep{gamma1994design}. A continuación
+se describen los patrones aplicados en el desarrollo del microservicio.
+
+\begin{enumerate}
+  \item \textbf{Repository (Patrón Estructural):} El acceso a PostgreSQL se abstrae mediante el
+  patrón Repository, que define interfaces de acceso a datos independientes de la implementación
+  concreta. Esto desacopla la lógica de negocio del microservicio del motor de base de datos,
+  facilita las pruebas unitarias mediante mocks y permite sustituir la implementación de persistencia
+  sin modificar los casos de uso.
+
+  \item \textbf{Strategy (Patrón de Comportamiento):} El pipeline de procesamiento multimedia
+  aplica el patrón Strategy para abstraer la operación de generación de variantes. La interfaz
+  \texttt{Processor} define el método \texttt{Build(manifest, quality, target string) error},
+  y la implementación concreta \texttt{FFmpegProcessor} encapsula la invocación de FFmpeg.
+  Este diseño permite incorporar en el futuro procesadores alternativos —por ejemplo, un
+  transcodificador adaptativo— sin modificar la lógica del worker.
+
+  \item \textbf{Singleton (Patrón Creacional):} Las conexiones a MinIO, PostgreSQL y RabbitMQ
+  se gestionan como instancias únicas durante todo el ciclo de vida del servicio. Dado que la
+  creación de estas conexiones implica negociación de credenciales y establecimiento de canales,
+  instanciarlas una sola vez en el arranque reduce la latencia y el consumo de recursos asociados
+  a la inicialización repetida en cada solicitud.
+\end{enumerate}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Conclusiones Parciales}
+% ─────────────────────────────────────────────────────────────────────────────
+
+A partir del diseño desarrollado en este capítulo se establecen las siguientes conclusiones
+parciales:
+
+\begin{enumerate}
+  \item Las cinco historias de usuario definidas cubren el ciclo de vida completo de una
+  solicitud de variante multimedia: verificación, encolado, procesamiento, entrega y expiración.
+
+  \item Los requisitos no funcionales establecidos —disponibilidad, escalabilidad y eficiencia de
+  almacenamiento— son coherentes con los criterios de calidad ISO/IEC 25010 adoptados en el
+  Capítulo~1 y responden directamente a las limitaciones del flujo vigente en Picta.
+
+  \item La combinación del patrón de cola de tareas con la política de expiración LRU constituye
+  la base arquitectónica para alcanzar el objetivo de reducción de almacenamiento de al menos un
+  40\,\% sin comprometer la disponibilidad del contenido.
+
+  \item Los patrones de diseño Repository, Strategy y Singleton garantizan la mantenibilidad y
+  extensibilidad del microservicio, facilitando la incorporación futura de transcodificación
+  adaptativa como evolución de la solución.
+\end{enumerate}

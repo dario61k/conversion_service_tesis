@@ -1,0 +1,73 @@
+\babel@toc {spanish}{}\relax 
+\babel@toc {spanish}{}\relax 
+\contentsline {chapter}{Introducción}{1}{chapter*.13}%
+\contentsline {chapter}{\numberline {1}Fundamentación Teórica}{4}{chapter.1}%
+\contentsline {section}{\numberline {1.1}Bases conceptuales de la solución}{4}{section.1.1}%
+\contentsline {subsection}{\numberline {1.1.1}Arquitectura de microservicios y desacoplamiento funcional}{4}{subsection.1.1.1}%
+\contentsline {subsection}{\numberline {1.1.2}Asincronismo, colas de mensajes y procesamiento en segundo plano}{5}{subsection.1.1.2}%
+\contentsline {subsection}{\numberline {1.1.3}Dominio multimedia: contenedor, codificación, muxing y transcodificación}{5}{subsection.1.1.3}%
+\contentsline {subsection}{\numberline {1.1.4}Persistencia temporal como estrategia de optimización de almacenamiento}{5}{subsection.1.1.4}%
+\contentsline {subsection}{\numberline {1.1.5}Interacción mediante API HTTP y consulta de estado}{6}{subsection.1.1.5}%
+\contentsline {subsection}{\numberline {1.1.6}Criterios de calidad técnica del sistema}{6}{subsection.1.1.6}%
+\contentsline {section}{\numberline {1.2}Sistemas homólogos}{6}{section.1.2}%
+\contentsline {subsection}{\numberline {1.2.1}Netflix: Optimización adaptativa de escaleras de bitrates}{6}{subsection.1.2.1}%
+\contentsline {subsection}{\numberline {1.2.2}YouTube/Google: Argos (Video Processing Unit)}{7}{subsection.1.2.2}%
+\contentsline {subsection}{\numberline {1.2.3}Cisco Annual Internet Report (2018--2023)}{7}{subsection.1.2.3}%
+\contentsline {subsection}{\numberline {1.2.4}Síntesis comparativa y pertinencia para Picta}{7}{subsection.1.2.4}%
+\contentsline {section}{\numberline {1.3}Caracterización del flujo actual en Picta}{8}{section.1.3}%
+\contentsline {subsection}{\numberline {1.3.1}Descripción del flujo vigente}{8}{subsection.1.3.1}%
+\contentsline {subsection}{\numberline {1.3.2}Limitaciones técnicas identificadas}{8}{subsection.1.3.2}%
+\contentsline {subsection}{\numberline {1.3.3}Modelación del problema de almacenamiento}{9}{subsection.1.3.3}%
+\contentsline {subsection}{\numberline {1.3.4}Requisitos funcionales derivados del diagnóstico}{9}{subsection.1.3.4}%
+\contentsline {subsection}{\numberline {1.3.5}Riesgos técnicos a considerar}{9}{subsection.1.3.5}%
+\contentsline {section}{\numberline {1.4}Herramientas y Tecnologías}{9}{section.1.4}%
+\contentsline {subsection}{\numberline {1.4.1}Go 1.24}{10}{subsection.1.4.1}%
+\contentsline {subsection}{\numberline {1.4.2}RabbitMQ }{10}{subsection.1.4.2}%
+\contentsline {subsection}{\numberline {1.4.3}FFmpeg 6.1.1}{10}{subsection.1.4.3}%
+\contentsline {subsection}{\numberline {1.4.4}MinIO RELEASE.2025-09-07T16-13-09Z}{10}{subsection.1.4.4}%
+\contentsline {subsection}{\numberline {1.4.5}PostgreSQL 16}{11}{subsection.1.4.5}%
+\contentsline {subsection}{\numberline {1.4.6}Cohesión del stack tecnológico}{11}{subsection.1.4.6}%
+\contentsline {section}{\numberline {1.5}Selección de metodología de desarrollo}{11}{section.1.5}%
+\contentsline {subsection}{\numberline {1.5.1}Aplicación práctica de Scrum}{11}{subsection.1.5.1}%
+\contentsline {subsection}{\numberline {1.5.2}Métricas de seguimiento en sprint}{12}{subsection.1.5.2}%
+\contentsline {section}{\numberline {1.6}Conclusiones Parciales}{12}{section.1.6}%
+\contentsline {chapter}{\numberline {2}Propuesta de Solución}{14}{chapter.2}%
+\contentsline {section}{\numberline {2.1}Propuesta de solución}{14}{section.2.1}%
+\contentsline {section}{\numberline {2.2}Usuarios del sistema}{15}{section.2.2}%
+\contentsline {section}{\numberline {2.3}Flujo de estados de una solicitud}{15}{section.2.3}%
+\contentsline {section}{\numberline {2.4}Historias de Usuario}{17}{section.2.4}%
+\contentsline {section}{\numberline {2.5}Requisitos No Funcionales}{20}{section.2.5}%
+\contentsline {subsection}{\numberline {2.5.1}Disponibilidad}{21}{subsection.2.5.1}%
+\contentsline {subsection}{\numberline {2.5.2}Escalabilidad}{21}{subsection.2.5.2}%
+\contentsline {subsection}{\numberline {2.5.3}Eficiencia de almacenamiento}{21}{subsection.2.5.3}%
+\contentsline {subsection}{\numberline {2.5.4}Restricciones de Diseño e Implementación}{22}{subsection.2.5.4}%
+\contentsline {section}{\numberline {2.6}Estimación de esfuerzo y plan de iteraciones}{23}{section.2.6}%
+\contentsline {section}{\numberline {2.7}Plan de Entrega}{23}{section.2.7}%
+\contentsline {section}{\numberline {2.8}Diseño de la arquitectura de almacenamiento}{24}{section.2.8}%
+\contentsline {section}{\numberline {2.9}Patrones Arquitectónicos}{25}{section.2.9}%
+\contentsline {subsection}{\numberline {2.9.1}Arquitectura orientada a microservicios}{25}{subsection.2.9.1}%
+\contentsline {subsection}{\numberline {2.9.2}Patrón de cola de tareas con workers (\textit {Queue-Based Load Leveling})}{25}{subsection.2.9.2}%
+\contentsline {section}{\numberline {2.10}Patrones de Diseño}{25}{section.2.10}%
+\contentsline {section}{\numberline {2.11}Conclusiones Parciales}{26}{section.2.11}%
+\contentsline {chapter}{\numberline {3}Implementación y Validación}{27}{chapter.3}%
+\contentsline {section}{\numberline {3.1}Entorno de implementación}{27}{section.3.1}%
+\contentsline {section}{\numberline {3.2}Metodología de validación}{28}{section.3.2}%
+\contentsline {section}{\numberline {3.3}Experimento 1: Comportamiento bajo carga concurrente}{28}{section.3.3}%
+\contentsline {subsection}{\numberline {3.3.1}Objetivo}{28}{subsection.3.3.1}%
+\contentsline {subsection}{\numberline {3.3.2}Procedimiento}{28}{subsection.3.3.2}%
+\contentsline {subsection}{\numberline {3.3.3}Resultados}{29}{subsection.3.3.3}%
+\contentsline {section}{\numberline {3.4}Experimento 2: Reducción de almacenamiento mediante generación bajo demanda}{29}{section.3.4}%
+\contentsline {subsection}{\numberline {3.4.1}Objetivo}{29}{subsection.3.4.1}%
+\contentsline {subsection}{\numberline {3.4.2}Procedimiento}{30}{subsection.3.4.2}%
+\contentsline {subsection}{\numberline {3.4.3}Resultados}{30}{subsection.3.4.3}%
+\contentsline {section}{\numberline {3.5}Experimento 3: Efectividad de la política de expiración LRU}{30}{section.3.5}%
+\contentsline {subsection}{\numberline {3.5.1}Objetivo}{30}{subsection.3.5.1}%
+\contentsline {subsection}{\numberline {3.5.2}Procedimiento}{31}{subsection.3.5.2}%
+\contentsline {subsection}{\numberline {3.5.3}Resultados}{31}{subsection.3.5.3}%
+\contentsline {section}{\numberline {3.6}Conclusiones Parciales}{31}{section.3.6}%
+\contentsline {chapter}{Conclusiones}{33}{chapter*.17}%
+\contentsline {chapter}{Recomendaciones}{35}{chapter*.19}%
+\contentsline {chapter}{\numberline {A}Código fuente del simulador de carga}{36}{appendix.Alph1}%
+\contentsline {chapter}{\numberline {B}Registro del monitor de almacenamiento}{42}{appendix.Alph2}%
+\contentsline {chapter}{\numberline {C}Muestra representativa de logs del experimento}{45}{appendix.Alph3}%
+\contentsline {chapter}{Referencias bibliográficas}{47}{appendix*.24}%

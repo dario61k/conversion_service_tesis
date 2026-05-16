@@ -1,0 +1,97 @@
+\introduction
+
+La infraestructura de almacenamiento de datos constituye un componente crítico para el
+funcionamiento de los servicios digitales modernos. A nivel global, la generación exponencial de
+información multimedia, impulsada por el aumento sostenido del tráfico de video
+\cite{cisco2020}, ha creado una presión constante sobre los centros de datos. Según proyecciones
+del sector, el video representa la mayor fracción del tráfico de Internet y continúa creciendo,
+lo que no solo exige mayores inversiones en expansión de infraestructura, sino que también
+impone serios retos asociados a la eficiencia, la gestión de grandes volúmenes de información
+y los costos operativos, afectando directamente la sostenibilidad de los servicios digitales.
+
+Ante este escenario global, la industria del streaming ha desarrollado diversas estrategias para
+optimizar el uso del almacenamiento y el procesamiento multimedia. Plataformas de referencia como
+Netflix, YouTube y otros servicios de video a escala han demostrado que la generación anticipada
+y permanente de todas las variantes de calidad de un recurso resulta ineficiente cuando el patrón
+real de consumo no justifica su retención \citep{katsenou2021bitrate}. Estas experiencias han
+impulsado enfoques alternativos basados en la generación bajo demanda, la mensajería asíncrona y
+la persistencia temporal de recursos, los cuales permiten reducir la huella de almacenamiento sin
+comprometer la disponibilidad del contenido para el usuario final.
+
+En este contexto nacional, plataformas como Picta \cite{picta} se ven directamente afectadas
+por este acelerado crecimiento de datos. Con más de 700 canales activos publicando contenido de
+forma constante, la plataforma enfrenta una saturación progresiva de sus servidores. Esta
+situación está provocada por la gestión tradicional de contenidos, donde múltiples calidades de
+un mismo recurso de video y audio se generan y mantienen de forma permanente en el disco, aun
+cuando no todas son demandadas habitualmente por los usuarios finales. La presión sobre el
+almacenamiento se manifiesta de forma tangible en la operación diaria de la plataforma: ante la
+saturación progresiva de los servidores, los administradores se ven obligados a retirar contenido
+publicado para liberar espacio y poder incorporar nuevas publicaciones, comprometiendo la
+disponibilidad del catálogo existente. Esto genera una redundancia innecesaria, demoras en el
+procesamiento y un riesgo creciente de interrupciones en el servicio.
+
+Partiendo de esta situación, se formula el \textbf{problema científico}: ¿Cómo minimizar el
+consumo de almacenamiento garantizando la disponibilidad total de los recursos multimedia para
+los usuarios en la plataforma Picta? Para abordar este problema, se define como \textbf{objeto
+de estudio} el proceso de gestión y entrega de recursos multimedia, y como \textbf{campo de
+acción} específico, el proceso de gestión y entrega de recursos multimedia en la plataforma Picta.
+
+Se plantea como \textbf{hipótesis} que el diseño e implementación de un microservicio basado en
+generación dinámica bajo demanda y persistencia temporal de variantes multimedia, apoyado en
+procesamiento asíncrono mediante colas de mensajes, permitirá reducir de forma sustancial la
+redundancia en el almacenamiento de Picta sin comprometer la disponibilidad de los recursos
+para los usuarios.
+
+El \textbf{objetivo general} de esta investigación es desarrollar un microservicio para minimizar
+el consumo de almacenamiento mediante la generación dinámica y persistencia temporal, garantizando
+la disponibilidad de los recursos multimedia. Para alcanzar este propósito, se establecen los
+siguientes \textbf{objetivos específicos}:
+
+\begin{enumerate}
+  \item Caracterizar el estado actual de los servidores de almacenamiento en la plataforma para
+  identificar cuellos de botella y estrategias de mejora.
+
+  \item Analizar sistemas homólogos y referentes internacionales para establecer las mejores
+  prácticas orientadas a la optimización de almacenamiento.
+
+  \item Diseñar un microservicio basado en colas de mensajes y trabajo asíncrono para gestionar
+  la generación y persistencia de archivos multimedia bajo demanda.
+
+  \item Evaluar el rendimiento del sistema implementado en términos de porcentaje de
+  almacenamiento ahorrado y tiempos de respuesta bajo carga concurrente.
+\end{enumerate}
+
+Para dar cumplimiento a los objetivos planteados se emplearon los siguientes
+\textbf{métodos de investigación}. En el plano teórico: el análisis y la síntesis, para
+estudiar el estado actual de la gestión multimedia en Picta e identificar sus limitaciones;
+la modelación, para representar los flujos de trabajo del microservicio propuesto; y el
+método histórico-lógico, para revisar la evolución de las estrategias de almacenamiento en
+plataformas de streaming. En el plano empírico: el experimento, para validar el comportamiento
+del sistema bajo condiciones de carga concurrente y cuantificar la reducción de almacenamiento
+obtenida.
+
+Este documento está organizado en capítulos, conclusiones generales y referencias bibliográficas.
+Los capítulos se estructuran de la siguiente forma:
+
+\begin{enumerate}
+  \item \textbf{Capítulo 1: Fundamentación teórica.} Este capítulo realiza un estudio del flujo
+  actual en Picta, identificando las limitaciones de almacenamiento. Además, analiza soluciones
+  homólogas en la industria del streaming y define las bases metodológicas y tecnológicas (como
+  las arquitecturas dirigidas por eventos y herramientas como Go, FFmpeg y MinIO) que sustentan
+  la investigación.
+
+  \item \textbf{Capítulo 2: Propuesta de Solución.} Se documenta el diseño de la aplicación y
+  la ingeniería de requisitos mediante historias de usuario. Se exponen los patrones
+  arquitectónicos empleados y se detalla el flujo de trabajo de los workers encargados de la
+  multiplexación (muxing) bajo demanda.
+
+  \item \textbf{Capítulo 3: Implementación y Validación.} Presenta los resultados experimentales
+  del sistema frente a la alta concurrencia, demostrando la efectividad de las políticas de
+  eliminación temporal (LRU) y cuantificando la reducción del espacio de almacenamiento retenido.
+\end{enumerate}
+
+Como \textbf{resultados esperados}, se prevé una reducción sustancial (superior al 40\%) de la
+redundancia en el almacenamiento sin comprometer la disponibilidad del contenido. La
+implementación de este enfoque asincrónico \cite{rabbitmq_tutorial} disminuirá la presión sobre
+la infraestructura física de Picta, ofreciendo una solución escalable que permita sentar las
+bases para futuras evoluciones, como la transcodificación adaptativa.

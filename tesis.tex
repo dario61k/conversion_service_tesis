@@ -1,0 +1,42 @@
+\documentclass[spanish,final ]{thesis}
+
+\addauthor{Darío Roque Amaro}
+\title{Microservicio para la gestión multimedia mediante generación y persistencia temporal de datos en Picta}
+\ucicenter{Facultad de Tecnologías Interactivas}
+\addtutor[Tutor]{MS. C Lisset Salazar Gómez}
+
+\thought{Lo fácil debe ser fácil, lo difícil posible\newline Allan Kay}
+
+\dedicatory{}
+
+\acknowledgment{}
+
+\abstract{La investigación aborda el problema del elevado consumo de almacenamiento generado por la gestión tradicional de contenidos multimedia en Picta, donde múltiples calidades de un mismo recurso se mantienen de forma permanente, aun cuando no todas son demandadas. El objetivo central fue diseñar y validar un microservicio capaz de reducir significativamente esta carga mediante generación dinámica de recursos, garantizando al mismo tiempo la disponibilidad para los usuarios. El estudio se centró en el proceso de solicitud, verificación, procesamiento y entrega de recursos audiovisuales, empleando un enfoque teórico-metodológico basado en arquitectura orientada a microservicios, procesamiento asincrónico mediante colas de mensajes y almacenamiento descentralizado. La metodología incluyó análisis del estado actual, modelación conceptual, diseño de flujos de trabajo, implementación y validación experimental. Los resultados demostraron que la generación bajo demanda, apoyada en PostgreSQL, MinIO, RabbitMQ y procesos de muxing, permite reducir de forma sustancial la redundancia en el almacenamiento sin comprometer la disponibilidad del contenido, manteniendo tiempos de respuesta adecuados bajo cargas simultáneas. Las conclusiones evidencian que la solución es técnicamente viable, escalable y extensible, constituyendo una base sólida para la introducción futura de estrategias más avanzadas, como la transcodificación adaptativa bajo demanda.}
+
+\keywords{Generación bajo demanda, Gestión multimedia, Microservicios, Optimización de almacenamiento, Procesamiento asincrónico}
+
+\englishabstract{The research addresses the problem of high storage consumption caused by the traditional management of multimedia content in Picta, where multiple quality versions of the same resource are permanently stored, even when not all of them are actually requested. The main objective was to design and validate a microservice capable of significantly reducing this storage burden through dynamic resource generation, while ensuring content availability for users. The study focused on the process of requesting, verifying, processing, and delivering audiovisual resources, using a theoretical-methodological approach based on microservice-oriented architecture, asynchronous processing through message queues, and decentralized storage. The methodology included analysis of the current state, conceptual modeling, workflow design, implementation, and experimental validation. The results demonstrated that on-demand generation, supported by PostgreSQL, MinIO, RabbitMQ, and muxing processes, substantially reduces storage redundancy without compromising content availability, while maintaining adequate response times under concurrent workloads. The conclusions show that the proposed solution is technically viable, scalable, and extensible, providing a solid foundation for the future incorporation of more advanced strategies, such as adaptive on-demand transcoding.}
+
+\englishkeywords{Asynchronous Processing, Microservices, Multimedia Management, On-Demand Generation, Storage Optimization}
+
+\input{Glossary}
+\input{Acronyms}
+
+\addbibresource{tesis.bib}
+
+\begin{document}
+  %Marca de DRAFT off
+  \SetWatermarkText{}
+  \maketitle
+  
+  \input{Introduction}
+  \input{Chapter1}
+  \input{Chapter2}
+  \input{Chapter3}
+  \input{Conclusions}
+  \input{Suggestions}
+  \input{Appendices}
+  
+  \printglossaries
+  
+\end{document}

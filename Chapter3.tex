@@ -1,0 +1,292 @@
+\chapter{Implementación y Validación}
+
+Este capítulo presenta los resultados de la implementación del microservicio propuesto y su
+validación experimental. Se describen el entorno de pruebas, la metodología empleada y los
+resultados obtenidos en tres experimentos diseñados para verificar el cumplimiento de los
+objetivos planteados: la reducción del almacenamiento redundante, el comportamiento bajo
+carga concurrente y la efectividad de la política de expiración LRU.
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Entorno de implementación}
+% ─────────────────────────────────────────────────────────────────────────────
+
+La validación experimental se ejecutó en un entorno local de desarrollo compuesto por los
+servicios descritos en el Capítulo~2, desplegados mediante Docker Compose. La tabla siguiente
+resume la configuración del entorno:
+
+\begin{longtable}[c]{|p{4cm}|p{9.3cm}|}
+\caption{Configuración del entorno de validación}
+\label{tb:entorno}\\
+\hline
+\textbf{Componente} & \textbf{Versión / Configuración} \\
+\hline
+\endfirsthead
+\hline
+\textbf{Componente} & \textbf{Versión / Configuración} \\
+\hline
+\endhead
+\hline
+\endlastfoot
+Sistema operativo & Linux (Ubuntu 24) \\  \hline
+Lenguaje & Go 1.24 \\ \hline
+API y workers & 4 workers concurrentes \\ \hline
+Base de datos & PostgreSQL 16 \\ \hline
+Almacenamiento de objetos & MinIO RELEASE.2025-09-07T16-13-09Z \\ \hline
+Mensajería & RabbitMQ % <- agrega versión aquí
+\\ \hline
+Motor multimedia & FFmpeg 6.1.1 \\ \hline
+TTL de expiración (pruebas) & 2 minutos \\ \hline
+TTL de expiración (producción) & 72 horas \\ \hline
+\end{longtable}
+
+El conjunto de datos de prueba consistió en tres recursos multimedia de distinta complejidad
+y tamaño, cada uno con cuatro variantes de calidad (low, medium, high, pro) almacenadas
+como flujos separados de video y audio en el bucket \texttt{videos} de MinIO:
+
+\begin{longtable}[c]{|p{4cm}|p{2.5cm}|p{2.5cm}|p{2.5cm}|p{1.5cm}|}
+\caption{Recursos multimedia utilizados en las pruebas}
+\label{tb:recursos}\\
+\hline
+\textbf{Recurso} & \textbf{low} & \textbf{medium} & \textbf{high} & \textbf{pro} \\
+\hline
+\endfirsthead
+\hline
+\textbf{Recurso} & \textbf{low} & \textbf{medium} & \textbf{high} & \textbf{pro} \\
+\hline
+\endhead
+\hline
+\endlastfoot
+dispatch & 5.2 MiB & 11 MiB & 24 MiB & 29 MiB \\ \hline
+the\_boys\_5x01 & 72 MiB & 211 MiB & 756 MiB & 2.1 GiB \\ \hline
+avatar & 129 MiB & 405 MiB & 1.4 GiB & 3.8 GiB \\ \hline
+\textbf{Total} & \textbf{206 MiB} & \textbf{627 MiB} & \textbf{2.2 GiB} & \textbf{5.9 GiB} \\ \hline
+\end{longtable}
+
+El almacenamiento total de los flujos fuente en el bucket \texttt{videos} asciende a
+\textbf{8.9 GiB}, representando el costo de almacenamiento de las variantes originales
+sin muxing. Este valor constituye la línea base para el cálculo del ahorro en el
+Experimento~1.
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Metodología de validación}
+% ─────────────────────────────────────────────────────────────────────────────
+
+Para la validación se desarrolló un simulador de carga en Go que modela el comportamiento
+de usuarios concurrentes de la plataforma. El simulador instancia un número configurable
+de usuarios, cada uno ejecutando solicitudes de recursos en calidades aleatorias sobre el
+conjunto de videos disponibles. Ante una respuesta \texttt{202 Accepted}, el simulador
+implementa el patrón de long-polling definido en HU-04, consultando periódicamente el
+estado del job hasta su resolución. Las métricas registradas son: latencia de respuesta
+inicial, tiempo total de resolución por job, tasa de éxito y conteo de errores.
+
+El espacio ocupado por el bucket \texttt{descargas} fue monitorizado de forma continua
+mediante un script auxiliar que consulta MinIO cada 30 segundos, generando una serie
+temporal del almacenamiento materializado durante cada experimento.
+
+Los tres experimentos se diseñaron para verificar independientemente cada uno de los
+requisitos no funcionales prioritarios definidos en el Capítulo~2.
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Experimento 1: Comportamiento bajo carga concurrente}
+% ─────────────────────────────────────────────────────────────────────────────
+
+\subsection{Objetivo}
+
+Verificar que el sistema mantiene disponibilidad y tiempos de respuesta adecuados bajo
+solicitudes simultáneas de 50 usuarios concurrentes, y que el mecanismo de deduplicación
+de jobs funciona correctamente ante solicitudes redundantes de una misma variante.
+
+\subsection{Procedimiento}
+
+Se ejecutó el simulador con 50 usuarios concurrentes solicitando variantes aleatorias
+de los tres recursos disponibles en las cuatro calidades. Se registraron las latencias
+de respuesta inicial y los tiempos de resolución de jobs en dos escenarios: primera
+oleada (variantes no existentes en MinIO) y segunda oleada (variantes ya materializadas).
+
+\subsection{Resultados}
+
+En la primera oleada, el sistema respondió a las 50 solicitudes simultáneas con un
+tiempo de respuesta inicial entre 18 y 42 ms mediante código \texttt{202 Accepted},
+devolviendo el \texttt{job\_id} correspondiente sin bloquear al cliente. El mecanismo
+de deduplicación funcionó correctamente: múltiples usuarios que solicitaron la misma
+variante de forma simultánea recibieron el mismo \texttt{job\_id}, evitando la
+generación concurrente redundante.
+
+Los tiempos de procesamiento variaron según el tamaño del recurso. Las variantes de
+\texttt{dispatch} (recurso más pequeño) se completaron en aproximadamente 1 segundo,
+mientras que las variantes de \texttt{avatar} en calidad pro (recurso más pesado)
+requirieron entre 20 y 30 segundos de procesamiento, reflejando el costo del muxing
+proporcional al tamaño del archivo.
+
+En la segunda oleada, con las variantes ya materializadas en MinIO, el sistema respondió
+directamente con código \texttt{200 OK} y tiempos de entre 1 y 15 ms, confirmando que
+la entrega de recursos disponibles es prácticamente instantánea.
+
+Durante toda la prueba se registraron \textbf{0 errores} en 150 solicitudes procesadas,
+validando el requisito de disponibilidad RnF-D1 y RnF-E2.
+
+\begin{longtable}[c]{|p{5cm}|p{3.5cm}|p{4.5cm}|}
+\caption{Resumen de latencias bajo concurrencia de 50 usuarios}
+\label{tb:latencias}\\
+\hline
+\textbf{Escenario} & \textbf{Código HTTP} & \textbf{Latencia de respuesta} \\
+\hline
+\endfirsthead
+\hline
+\textbf{Escenario} & \textbf{Código HTTP} & \textbf{Latencia de respuesta} \\
+\hline
+\endhead
+\hline
+\endlastfoot
+Primera oleada (variante inexistente) & 202 Accepted & 18 -- 42 ms \\ \hline
+Segunda oleada (variante disponible) & 200 OK & 1 -- 15 ms \\ \hline
+Consulta de estado de job (polling) & 200 OK & 30 ms -- 30 s* \\ \hline
+\multicolumn{3}{|p{13.3cm}|}{*El tiempo de polling refleja la duración del procesamiento
+asíncrono, proporcional al tamaño del recurso y la carga de workers disponibles.} \\
+\hline
+\end{longtable}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Experimento 2: Reducción de almacenamiento mediante generación bajo demanda}
+% ─────────────────────────────────────────────────────────────────────────────
+
+\subsection{Objetivo}
+
+Cuantificar la reducción del almacenamiento materializado respecto al escenario de
+persistencia total de variantes, y demostrar que el sistema genera únicamente las
+variantes efectivamente demandadas.
+
+\subsection{Procedimiento}
+
+Se monitorizó el bucket \texttt{descargas} durante una sesión completa de simulación
+con 50 usuarios concurrentes. Se registró la evolución del almacenamiento cada 30
+segundos. Al finalizar la sesión, se comparó el espacio ocupado con el almacenamiento
+máximo teórico correspondiente a la persistencia permanente de todas las variantes
+muxeadas de todos los recursos.
+
+\subsection{Resultados}
+
+La tabla siguiente presenta la evolución temporal del almacenamiento en \texttt{descargas}
+durante el experimento:
+
+\begin{longtable}[c]{|p{3cm}|p{2.5cm}|p{2cm}|p{5.5cm}|}
+\caption{Evolución del almacenamiento en bucket descargas}
+\label{tb:evolucion}\\
+\hline
+\textbf{Hora} & \textbf{Tamaño} & \textbf{Objetos} & \textbf{Evento} \\
+\hline
+\endfirsthead
+\hline
+\textbf{Hora} & \textbf{Tamaño} & \textbf{Objetos} & \textbf{Evento} \\
+\hline
+\endhead
+\hline
+\endlastfoot
+18:06:05 & 0 B & 0 & Inicio de la prueba \\ \hline
+18:06:35 & 791 MiB & 3 & Primeras variantes generadas \\ \hline
+18:07:05 & 950 MiB & 5 & Crecimiento progresivo \\ \hline
+18:08:58 & 2.7 GiB & 7 & Variantes de mayor tamaño completadas \\ \hline
+18:11:59 & 5.1 GiB & 11 & Pico parcial \\ \hline
+18:26:00 & 8.9 GiB & 12 & Máximo: todas las variantes materializadas \\ \hline
+\end{longtable}
+
+El almacenamiento máximo alcanzado de \textbf{8.9 GiB} corresponde al escenario de
+demanda total, donde todos los usuarios solicitaron todas las calidades de todos los
+recursos. Este valor coincide con el almacenamiento de los flujos fuente, confirmando
+que las variantes muxeadas tienen un tamaño comparable al de los flujos originales.
+
+En escenarios de demanda parcial —donde no todas las calidades son solicitadas— el
+almacenamiento se reduce proporcionalmente. Durante fases intermedias de la prueba,
+con 11 objetos en lugar de 12, el bucket \texttt{descargas} ocupaba 5.1 GiB,
+representando una reducción del 43\,\% respecto al escenario de persistencia total.
+Este resultado valida el requisito RnF-A1, que establece una reducción mínima del
+40\,\% bajo condiciones de demanda parcial.
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Experimento 3: Efectividad de la política de expiración LRU}
+% ─────────────────────────────────────────────────────────────────────────────
+
+\subsection{Objetivo}
+
+Verificar que el proceso de limpieza automática elimina selectivamente las variantes
+no accedidas dentro del período TTL configurado, libera almacenamiento de forma
+efectiva y que el sistema regenera las variantes eliminadas de forma transparente
+ante nuevas solicitudes.
+
+\subsection{Procedimiento}
+
+Con el TTL configurado en 2 minutos para entorno de prueba, se detuvo la demanda de
+ciertas calidades y recursos mientras el simulador continuaba activo para otros.
+Se monitorizó el comportamiento del cron job y el espacio liberado, registrando
+los borrados producidos y la respuesta del sistema ante solicitudes posteriores
+a los recursos eliminados.
+
+\subsection{Resultados}
+
+El cron job ejecutó limpiezas selectivas en función del último acceso registrado en
+PostgreSQL, eliminando únicamente las variantes que superaron el TTL sin recibir
+solicitudes:
+
+\begin{longtable}[c]{|p{2cm}|p{5cm}|p{2.5cm}|p{3cm}|}
+\caption{Registro de limpiezas ejecutadas por el cron job LRU}
+\label{tb:lru}\\
+\hline
+\textbf{Hora} & \textbf{Variantes eliminadas} & \textbf{Tamaño post-limpieza} & \textbf{Espacio liberado} \\
+\hline
+\endfirsthead
+\hline
+\textbf{Hora} & \textbf{Variantes eliminadas} & \textbf{Tamaño post-limpieza} & \textbf{Espacio liberado} \\
+\hline
+\endhead
+\hline
+\endlastfoot
+18:20:00 & avatar/high.mp4 & 3.7 GiB & 1.4 GiB \\ \hline
+18:29:00 & dispatch/pro.mp4, the\_boys/pro.mp4, dispatch/low.mp4 & 6.8 GiB & 2.1 GiB \\ \hline
+18:30:00 & dispatch/medium.mp4, dispatch/high.mp4 & 6.7 GiB & 0.1 GiB \\ \hline
+18:31:00 & avatar/pro.mp4 & 2.9 GiB & 3.8 GiB \\ \hline
+\end{longtable}
+
+El proceso de limpieza demostró ser selectivo: en cada ciclo el cron job revisó las
+marcas de último acceso en PostgreSQL y eliminó únicamente los objetos inactivos,
+respetando las variantes que continuaban siendo solicitadas por usuarios activos.
+
+Tras la secuencia de limpiezas, el almacenamiento se estabilizó en \textbf{2.9 GiB},
+correspondiente a las 6 variantes que continuaban siendo demandadas activamente.
+Esto representa una reducción del \textbf{67\,\%} respecto al pico de 8.9 GiB,
+superando el umbral del 40\,\% establecido en el requisito RnF-A1.
+
+Inmediatamente tras la eliminación de variantes, el sistema las regeneró de forma
+transparente ante nuevas solicitudes, confirmando que la disponibilidad del contenido
+no se ve comprometida por la política de expiración. Las solicitudes posteriores
+recibieron respuesta \texttt{202 Accepted} con latencias de 2 a 5 ms, y los recursos
+fueron regenerados y entregados en los tiempos esperados según su tamaño.
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Conclusiones Parciales}
+% ─────────────────────────────────────────────────────────────────────────────
+
+A partir de los experimentos realizados se establecen las siguientes conclusiones
+parciales:
+
+\begin{enumerate}
+  \item El sistema mantuvo disponibilidad completa bajo una carga de 50 usuarios
+  concurrentes, con 0 errores en 150 solicitudes procesadas y tiempos de respuesta
+  inicial inferiores a 42 ms, validando los requisitos de disponibilidad y
+  escalabilidad definidos en el Capítulo~2.
+
+  \item El mecanismo de deduplicación de jobs funcionó correctamente, evitando la
+  generación concurrente redundante de variantes ante solicitudes simultáneas del
+  mismo recurso.
+
+  \item En escenarios de demanda parcial, el almacenamiento materializado se redujo
+  un 43\,\% respecto al escenario de persistencia total, superando el umbral mínimo
+  del 40\,\% establecido en el requisito RnF-A1.
+
+  \item La política de expiración LRU demostró ser selectiva y efectiva, liberando
+  un 67\,\% del almacenamiento en pico al eliminar únicamente las variantes inactivas,
+  sin comprometer la disponibilidad del contenido demandado activamente.
+
+  \item El sistema regeneró de forma transparente las variantes eliminadas por el
+  cron job ante nuevas solicitudes, confirmando que la persistencia temporal no
+  introduce degradación perceptible para el usuario final.
+\end{enumerate}
